@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useAuth } from "@/hooks/use-auth";
 import { useQuery } from "@tanstack/react-query";
-import { listMyEnrollments } from "@/lib/api/academy";
+import { listMyEnrollments, getNotificationUnreadCount } from "@/lib/api/academy";
 import {
   LayoutDashboard,
   BookOpen,
@@ -13,6 +13,7 @@ import {
   Terminal,
   MessageSquare,
   CreditCard,
+  Bell,
   ChevronRight,
   Sparkles,
   Menu,
@@ -36,6 +37,7 @@ const navItems: NavItem[] = [
   { name: "Break-It Labs", href: "/learn/labs", icon: Terminal },
   { name: "Discussions", href: "/learn/discussions", icon: MessageSquare },
   { name: "Tuition & Billing", href: "/learn/billing", icon: CreditCard },
+  { name: "Notifications", href: "/learn/notifications", icon: Bell },
 ];
 
 export default function LearnerLayout({
@@ -53,6 +55,15 @@ export default function LearnerLayout({
     enabled: isAuthenticated,
     staleTime: 60 * 1000,
   });
+
+  const { data: unreadData } = useQuery({
+    queryKey: ["notifications", "unread-count"],
+    queryFn: getNotificationUnreadCount,
+    enabled: isAuthenticated,
+    staleTime: 30 * 1000,
+  });
+
+  const unreadCount = unreadData?.data?.count || 0;
 
   const enrollments = enrollmentsData?.data?.enrollments || [];
   const activeEnrollment = enrollments.find((e) => e.status === "active") || enrollments[0];
@@ -103,14 +114,21 @@ export default function LearnerLayout({
                   key={item.href}
                   href={item.href}
                   onClick={() => setMobileMenuOpen(false)}
-                  className={`flex items-center gap-3 px-3 py-2 text-sm font-medium rounded-control transition-colors ${
+                  className={`flex items-center justify-between px-3 py-2 text-sm font-medium rounded-control transition-colors ${
                     active
                       ? "bg-action-primary/10 text-action-primary"
                       : "text-text-secondary hover:bg-surface-subtle hover:text-text-primary"
                   }`}
                 >
-                  <Icon className="h-4 w-4" />
-                  <span>{item.name}</span>
+                  <div className="flex items-center gap-3">
+                    <Icon className="h-4 w-4" />
+                    <span>{item.name}</span>
+                  </div>
+                  {item.href === "/learn/notifications" && unreadCount > 0 && (
+                    <span className="rounded-full bg-action-primary px-1.5 py-0.5 text-[10px] font-mono font-bold text-text-inverse">
+                      {unreadCount}
+                    </span>
+                  )}
                 </Link>
               );
             })}
@@ -174,7 +192,20 @@ export default function LearnerLayout({
                         <Icon className="h-4 w-4" />
                         <span>{item.name}</span>
                       </div>
-                      {active && <ChevronRight className="h-3.5 w-3.5 opacity-80" />}
+                      <div className="flex items-center gap-1.5">
+                        {item.href === "/learn/notifications" && unreadCount > 0 && (
+                          <span
+                            className={`rounded-full px-1.5 py-0.5 text-[10px] font-mono font-bold ${
+                              active
+                                ? "bg-surface-canvas text-action-primary"
+                                : "bg-action-primary text-text-inverse"
+                            }`}
+                          >
+                            {unreadCount}
+                          </span>
+                        )}
+                        {active && <ChevronRight className="h-3.5 w-3.5 opacity-80" />}
+                      </div>
                     </Link>
                   );
                 })}

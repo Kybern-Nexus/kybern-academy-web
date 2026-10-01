@@ -82,6 +82,14 @@ export type DiscussionReactionMutationSuccess =
   components["schemas"]["DiscussionReactionMutationSuccess"];
 export type DiscussionReactionRemovalSuccess =
   components["schemas"]["DiscussionReactionRemovalSuccess"];
+export type AcademyNotification = components["schemas"]["AcademyNotification"];
+export type NotificationSuccess = components["schemas"]["NotificationSuccess"];
+export type NotificationListSuccess =
+  components["schemas"]["NotificationListSuccess"];
+export type NotificationUnreadCountSuccess =
+  components["schemas"]["NotificationUnreadCountSuccess"];
+export type NotificationReadAllSuccess =
+  components["schemas"]["NotificationReadAllSuccess"];
 
 import { clearCsrfToken } from "@/lib/auth/csrf";
 
@@ -616,6 +624,62 @@ export async function removeDiscussionReaction(
     }
   );
 }
+
+/**
+ * List the learner's unexpired notification history.
+ * GET /v1/academy/notifications
+ */
+export async function listNotifications(params?: {
+  limit?: number;
+  offset?: number;
+}): Promise<NotificationListSuccess> {
+  return apiClient<NotificationListSuccess>("/v1/academy/notifications", {
+    method: "GET",
+    searchParams: params,
+  });
+}
+
+/**
+ * Get count of unread notifications for the caller.
+ * GET /v1/academy/notifications/unread-count
+ */
+export async function getNotificationUnreadCount(): Promise<NotificationUnreadCountSuccess> {
+  return apiClient<NotificationUnreadCountSuccess>(
+    "/v1/academy/notifications/unread-count",
+    {
+      method: "GET",
+    }
+  );
+}
+
+/**
+ * Mark a single notification as read.
+ * PUT /v1/academy/notifications/{notificationID}/read
+ */
+export async function markNotificationRead(
+  notificationId: string
+): Promise<NotificationSuccess> {
+  return apiClient<NotificationSuccess>(
+    `/v1/academy/notifications/${notificationId}/read`,
+    {
+      method: "PUT",
+    }
+  );
+}
+
+/**
+ * Mark all unexpired notifications as read.
+ * PUT /v1/academy/notifications/read-all
+ */
+export async function markAllNotificationsRead(): Promise<NotificationReadAllSuccess> {
+  return apiClient<NotificationReadAllSuccess>(
+    "/v1/academy/notifications/read-all",
+    {
+      method: "PUT",
+    }
+  );
+}
+
 
 
 

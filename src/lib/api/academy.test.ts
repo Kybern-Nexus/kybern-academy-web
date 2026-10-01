@@ -25,6 +25,10 @@ import {
   resolveDiscussionThread,
   setDiscussionReaction,
   removeDiscussionReaction,
+  listNotifications,
+  getNotificationUnreadCount,
+  markNotificationRead,
+  markAllNotificationsRead,
 } from "./academy";
 import { getCsrfToken, setCsrfToken, clearCsrfToken } from "@/lib/auth/csrf";
 
@@ -825,6 +829,96 @@ describe("Academy API Client Functions", () => {
     });
     expect(res.data.status).toBe("resolved");
     expect(res.data.resolvedAt).toBeDefined();
+  });
+
+  it("listNotifications queries notifications endpoint with pagination", async () => {
+    const mockNotifs = {
+      data: [
+        {
+          id: "notif-1",
+          sourceEventId: "ev-1",
+          actorUserId: "inst-1",
+          category: "coursework",
+          kind: "assignment_graded",
+          courseId: "course-123",
+          subject: { type: "assignment", id: "assign-1" },
+          createdAt: "2026-10-01T14:00:00Z",
+          readAt: null,
+          expiresAt: "2026-11-01T00:00:00Z",
+        },
+      ],
+      meta: { limit: 20, offset: 0, total: 1 },
+    };
+
+    global.fetch = vi.fn().mockImplementation(async (url, init) => {
+      expect(url).toContain("/v1/academy/notifications?limit=20&offset=0");
+      expect(init.method).toBe("GET");
+      return {
+        ok: true,
+        status: 200,
+        json: async () => mockNotifs,
+      };
+    });
+
+    const res = await listNotifications({ limit: 20, offset: 0 });
+    expect(res.data).toHaveLength(1);
+    expect(res.data[0].kind).toBe("assignment_graded");
+  });
+
+  it("getNotificationUnreadCount returns unread count", async () => {
+    global.fetch = vi.fn().mockImplementation(async (url, init) => {
+      expect(url).toContain("/v1/academy/notifications/unread-count");
+      expect(init.method).toBe("GET");
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({ data: { count: 3 } }),
+      };
+    });
+
+    const res = await getNotificationUnreadCount();
+    expect(res.data.count).toBe(3);
+  });
+
+  it("markNotificationRead and markAllNotificationsRead issue PUT requests", async () => {
+    global.fetch = vi.fn().mockImplementation(async (url, init) => {
+      expect(url).toContain("/v1/academy/notifications/notif-1/read");
+      expect(init.method).toBe("PUT");
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          data: {
+            id: "notif-1",
+            sourceEventId: "ev-1",
+            actorUserId: "inst-1",
+            category: "coursework",
+            kind: "assignment_graded",
+            courseId: "course-123",
+            subject: { type: "assignment", id: "assign-1" },
+            createdAt: "2026-10-01T14:00:00Z",
+            readAt: "2026-10-01T14:30:00Z",
+            expiresAt: "2026-11-01T00:00:00Z",
+          },
+        }),
+      };
+    });
+
+    const singleRes = await markNotificationRead("notif-1");
+    expect(singleRes.data.readAt).toBe("2026-10-01T14:30:00Z");
+
+    global.fetch = vi.fn().mockImplementation(async (url, init) => {
+      expect(url).toContain("/v1/academy/notifications/read-all");
+      expect(init.method).toBe("PUT");
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({ data: { changedCount: 4 } }),
+      };
+    });
+
+    const allRes = await markAllNotificationsRead();
+    expect(allRes.data.changedCount).toBe(4);
   });
 });
 
