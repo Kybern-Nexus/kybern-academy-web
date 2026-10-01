@@ -16,6 +16,8 @@ import {
   getLab,
   getMyLabSubmission,
   submitLabFix,
+  getEnrollmentBilling,
+  initializeInstallmentCheckout,
 } from "./academy";
 import { getCsrfToken, setCsrfToken, clearCsrfToken } from "@/lib/auth/csrf";
 
@@ -491,4 +493,86 @@ describe("Academy API Client Functions", () => {
     const res = await getMyLabSubmission("lab-1");
     expect(res.data.status).toBe("accepted");
   });
+
+  it("getEnrollmentBilling retrieves billing schedule, breakdown and receipts", async () => {
+    const mockBilling = {
+      data: {
+        status: "partially_paid",
+        amountDueMinor: 100000000,
+        allocatedAmountMinor: 50000000,
+        remainingAmountMinor: 50000000,
+        installmentPlan: {
+          planType: "split_2",
+          totalInstallments: 2,
+          installments: [
+            {
+              sequence: 1,
+              amountDueMinor: 50000000,
+              status: "paid",
+              dueAt: "2026-10-01T00:00:00Z",
+            },
+            {
+              sequence: 2,
+              amountDueMinor: 50000000,
+              status: "due",
+              dueAt: "2026-11-01T00:00:00Z",
+            },
+          ],
+        },
+        receipts: [
+          {
+            id: "rcp-1",
+            number: "RCP-2026-001",
+            amountMinor: 50000000,
+            currency: "NGN",
+            issuedAt: "2026-10-01T12:00:00Z",
+          },
+        ],
+      },
+    };
+
+    global.fetch = vi.fn().mockImplementation(async (url, init) => {
+      expect(url).toContain("/v1/academy/enrollments/enr-123/billing");
+      expect(init.method).toBe("GET");
+      return {
+        ok: true,
+        status: 200,
+        json: async () => mockBilling,
+      };
+    });
+
+    const res = await getEnrollmentBilling("enr-123");
+    expect(res.data.status).toBe("partially_paid");
+    expect(res.data.amountDueMinor).toBe(100000000);
+    expect(res.data.installmentPlan?.installments).toHaveLength(2);
+    expect(res.data.receipts).toHaveLength(1);
+    expect(res.data.receipts[0].number).toBe("RCP-2026-001");
+  });
+
+  it("initializeInstallmentCheckout triggers POST to installment-checkout endpoint", async () => {
+    const mockCheckout = {
+      data: {
+        authorizationUrl: "https://checkout.paystack.com/inst-abc123",
+        reference: "kybern_inst_ref_123",
+        amountMinor: 50000000,
+        currency: "NGN",
+      },
+    };
+
+    global.fetch = vi.fn().mockImplementation(async (url, init) => {
+      expect(url).toContain("/v1/academy/enrollments/enr-123/installment-checkout");
+      expect(init.method).toBe("POST");
+      return {
+        ok: true,
+        status: 200,
+        json: async () => mockCheckout,
+      };
+    });
+
+    const res = await initializeInstallmentCheckout("enr-123");
+    expect(res.data.amountMinor).toBe(50000000);
+    expect(res.data.currency).toBe("NGN");
+    expect(res.data.authorizationUrl).toContain("paystack.com/inst-abc123");
+  });
 });
+

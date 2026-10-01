@@ -54,6 +54,14 @@ export type LabSubmissionRevision =
   components["schemas"]["LabSubmissionRevision"];
 export type LabSubmissionReview =
   components["schemas"]["LabSubmissionReview"];
+export type EnrollmentBilling = components["schemas"]["EnrollmentBilling"];
+export type EnrollmentBillingSuccess =
+  components["schemas"]["EnrollmentBillingSuccess"];
+export type EnrollmentInstallmentPlan =
+  components["schemas"]["EnrollmentInstallmentPlan"];
+export type EnrollmentInstallment =
+  components["schemas"]["EnrollmentInstallment"];
+export type BillingReceipt = components["schemas"]["BillingReceipt"];
 
 import { clearCsrfToken } from "@/lib/auth/csrf";
 
@@ -436,6 +444,37 @@ export async function submitLabFix(
     }
   );
 }
+
+/**
+ * Retrieve tuition breakdown, payment status, installment schedule, and receipts for an enrollment.
+ * GET /v1/academy/enrollments/{enrollmentID}/billing
+ */
+export async function getEnrollmentBilling(
+  enrollmentId: string
+): Promise<EnrollmentBillingSuccess> {
+  return apiClient<EnrollmentBillingSuccess>(
+    `/v1/academy/enrollments/${enrollmentId}/billing`,
+    {
+      method: "GET",
+    }
+  );
+}
+
+/**
+ * Initialize or resume checkout for the next server-priced installment.
+ * POST /v1/academy/enrollments/{enrollmentID}/installment-checkout
+ */
+export async function initializeInstallmentCheckout(
+  enrollmentId: string
+): Promise<CheckoutSuccess> {
+  return apiClient<CheckoutSuccess>(
+    `/v1/academy/enrollments/${enrollmentId}/installment-checkout`,
+    {
+      method: "POST",
+    }
+  );
+}
+
 
 
 
