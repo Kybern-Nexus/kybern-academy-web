@@ -15,6 +15,9 @@ export type ApplicationProfileInput =
   components["schemas"]["ApplicationProfileInput"];
 export type ApplicantSessionSuccess =
   components["schemas"]["ApplicantSessionSuccess"];
+export type LearnerEnrollment = components["schemas"]["LearnerEnrollment"];
+export type LearnerEnrollmentListSuccess =
+  components["schemas"]["LearnerEnrollmentListSuccess"];
 
 import { clearCsrfToken } from "@/lib/auth/csrf";
 
@@ -188,4 +191,15 @@ export async function initializeEnrollmentCheckout(
     }
   );
 }
+
+/**
+ * List the authenticated learner's active, completed, or pending course enrollments.
+ * GET /v1/academy/enrollments/me
+ */
+export async function listMyEnrollments(): Promise<LearnerEnrollmentListSuccess> {
+  return apiClient<LearnerEnrollmentListSuccess>("/v1/academy/enrollments/me", {
+    method: "GET",
+  });
+}
+
 
