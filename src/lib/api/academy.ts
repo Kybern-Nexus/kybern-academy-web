@@ -43,6 +43,17 @@ export type SubmitAssignmentRequest =
 export type AssignmentGrade = components["schemas"]["AssignmentGrade"];
 export type AssignmentSubmissionRevision =
   components["schemas"]["AssignmentSubmissionRevision"];
+export type BreakItLab = components["schemas"]["BreakItLab"];
+export type LabListSuccess = components["schemas"]["LabListSuccess"];
+export type LabSuccess = components["schemas"]["LabSuccess"];
+export type LabSubmission = components["schemas"]["LabSubmission"];
+export type LabSubmissionSuccess =
+  components["schemas"]["LabSubmissionSuccess"];
+export type SubmitLabRequest = components["schemas"]["SubmitLabRequest"];
+export type LabSubmissionRevision =
+  components["schemas"]["LabSubmissionRevision"];
+export type LabSubmissionReview =
+  components["schemas"]["LabSubmissionReview"];
 
 import { clearCsrfToken } from "@/lib/auth/csrf";
 
@@ -369,5 +380,62 @@ export async function submitAssignment(
     }
   );
 }
+
+/**
+ * List Break-It Labs for an enrolled course.
+ * GET /v1/academy/courses/{courseID}/labs
+ */
+export async function listCourseLabs(
+  courseId: string,
+  params?: { limit?: number; offset?: number }
+): Promise<LabListSuccess> {
+  return apiClient<LabListSuccess>(`/v1/academy/courses/${courseId}/labs`, {
+    method: "GET",
+    searchParams: params,
+  });
+}
+
+/**
+ * Get one Break-It Lab challenge.
+ * GET /v1/academy/labs/{labID}
+ */
+export async function getLab(labId: string): Promise<LabSuccess> {
+  return apiClient<LabSuccess>(`/v1/academy/labs/${labId}`, {
+    method: "GET",
+  });
+}
+
+/**
+ * Retrieve the authenticated learner's submission for a Break-It Lab.
+ * GET /v1/academy/labs/{labID}/submissions/me
+ */
+export async function getMyLabSubmission(
+  labId: string
+): Promise<LabSubmissionSuccess> {
+  return apiClient<LabSubmissionSuccess>(
+    `/v1/academy/labs/${labId}/submissions/me`,
+    {
+      method: "GET",
+    }
+  );
+}
+
+/**
+ * Submit or revise a proposed solution fix for a Break-It Lab challenge.
+ * POST /v1/academy/labs/{labID}/submissions
+ */
+export async function submitLabFix(
+  labId: string,
+  input: SubmitLabRequest
+): Promise<LabSubmissionSuccess> {
+  return apiClient<LabSubmissionSuccess>(
+    `/v1/academy/labs/${labId}/submissions`,
+    {
+      method: "POST",
+      body: input,
+    }
+  );
+}
+
 
 

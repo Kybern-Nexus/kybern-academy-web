@@ -12,6 +12,10 @@ import {
   listCourseAssignments,
   getMyAssignmentSubmission,
   submitAssignment,
+  listCourseLabs,
+  getLab,
+  getMyLabSubmission,
+  submitLabFix,
 } from "./academy";
 import { getCsrfToken, setCsrfToken, clearCsrfToken } from "@/lib/auth/csrf";
 
@@ -373,5 +377,118 @@ describe("Academy API Client Functions", () => {
     const res = await getMyAssignmentSubmission("asg-1");
     expect(res.data.status).toBe("passed");
     expect(res.data.grades[0].score).toBe(95);
+  });
+
+  it("listCourseLabs queries the course labs endpoint", async () => {
+    const mockLabs = {
+      data: [
+        {
+          id: "lab-1",
+          courseId: "course-123",
+          title: "Memory Leak in Event Loop",
+          scenario: "High CPU and heap allocation in connection handler",
+          phase: "open",
+        },
+      ],
+      meta: { limit: 20, offset: 0, total: 1 },
+    };
+
+    global.fetch = vi.fn().mockImplementation(async (url, init) => {
+      expect(url).toContain("/v1/academy/courses/course-123/labs");
+      expect(init.method).toBe("GET");
+      return {
+        ok: true,
+        status: 200,
+        json: async () => mockLabs,
+      };
+    });
+
+    const res = await listCourseLabs("course-123");
+    expect(res.data).toHaveLength(1);
+    expect(res.data[0].title).toBe("Memory Leak in Event Loop");
+  });
+
+  it("submitLabFix posts fix with CSRF token", async () => {
+    setCsrfToken("csrf_token_lab_fix");
+    const mockSubmission = {
+      data: {
+        id: "lab-sub-1",
+        labId: "lab-1",
+        status: "pending",
+        revisionCount: 1,
+        revisions: [],
+        reviews: [],
+      },
+    };
+
+    global.fetch = vi.fn().mockImplementation(async (url, init) => {
+      expect(url).toContain("/v1/academy/labs/lab-1/submissions");
+      expect(init.method).toBe("POST");
+      expect(init.headers["X-CSRF-Token"]).toBe("csrf_token_lab_fix");
+      const body = JSON.parse(init.body);
+      expect(body.proposedFix).toContain("defer close(connCh)");
+      return {
+        ok: true,
+        status: 201,
+        json: async () => mockSubmission,
+      };
+    });
+
+    const res = await submitLabFix("lab-1", {
+      proposedFix: "defer close(connCh)",
+    });
+    expect(res.data.id).toBe("lab-sub-1");
+    expect(res.data.status).toBe("pending");
+  });
+
+  it("getLab retrieves a single lab challenge", async () => {
+    const mockLab = {
+      data: {
+        id: "lab-1",
+        courseId: "course-123",
+        title: "Memory Leak in Event Loop",
+        scenario: "High CPU scenario",
+        brokenArtifact: "leak.go",
+        phase: "open",
+      },
+    };
+
+    global.fetch = vi.fn().mockImplementation(async (url, init) => {
+      expect(url).toContain("/v1/academy/labs/lab-1");
+      expect(init.method).toBe("GET");
+      return {
+        ok: true,
+        status: 200,
+        json: async () => mockLab,
+      };
+    });
+
+    const res = await getLab("lab-1");
+    expect(res.data.title).toBe("Memory Leak in Event Loop");
+  });
+
+  it("getMyLabSubmission retrieves learner's lab submission", async () => {
+    const mockSub = {
+      data: {
+        id: "lab-sub-1",
+        labId: "lab-1",
+        status: "accepted",
+        revisions: [],
+        reviews: [],
+      },
+    };
+
+    global.fetch = vi.fn().mockImplementation(async (url, init) => {
+      expect(url).toContain("/v1/academy/labs/lab-1/submissions/me");
+      expect(init.method).toBe("GET");
+      return {
+        ok: true,
+        status: 200,
+        json: async () => mockSub,
+      };
+    });
+
+    const res = await getMyLabSubmission("lab-1");
+    expect(res.data.status).toBe("accepted");
   });
 });
