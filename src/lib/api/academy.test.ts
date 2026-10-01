@@ -9,6 +9,9 @@ import {
   getPublishedCourseCurriculum,
   listCourseClassSessions,
   joinClassSession,
+  listCourseAssignments,
+  getMyAssignmentSubmission,
+  submitAssignment,
 } from "./academy";
 import { getCsrfToken, setCsrfToken, clearCsrfToken } from "@/lib/auth/csrf";
 
@@ -270,5 +273,105 @@ describe("Academy API Client Functions", () => {
     const res = await joinClassSession("session-1");
     expect(res.data.meetingUrl).toBe("https://meet.kybern.edu/room-xyz");
     expect(res.data.recorded).toBe(true);
+  });
+
+  it("listCourseAssignments fetches assignments for a given course", async () => {
+    const mockAssignments = {
+      data: [
+        {
+          id: "asg-1",
+          courseId: "course-123",
+          title: "Implement Raft Log Compaction",
+          maximumScore: 100,
+          passingScore: 70,
+          status: "open",
+        },
+      ],
+      meta: { limit: 20, offset: 0, total: 1 },
+    };
+
+    global.fetch = vi.fn().mockImplementation(async (url, init) => {
+      expect(url).toContain("/v1/academy/courses/course-123/assignments");
+      expect(init.method).toBe("GET");
+      return {
+        ok: true,
+        status: 200,
+        json: async () => mockAssignments,
+      };
+    });
+
+    const res = await listCourseAssignments("course-123");
+    expect(res.data).toHaveLength(1);
+    expect(res.data[0].title).toBe("Implement Raft Log Compaction");
+  });
+
+  it("submitAssignment sends submission payload with CSRF token", async () => {
+    setCsrfToken("csrf_token_asg_submit");
+    const mockSubmission = {
+      data: {
+        id: "sub-1",
+        assignmentId: "asg-1",
+        status: "pending",
+        revisionCount: 1,
+        revisions: [],
+        grades: [],
+      },
+    };
+
+    global.fetch = vi.fn().mockImplementation(async (url, init) => {
+      expect(url).toContain("/v1/academy/assignments/asg-1/submissions");
+      expect(init.method).toBe("POST");
+      expect(init.headers["X-CSRF-Token"]).toBe("csrf_token_asg_submit");
+      const body = JSON.parse(init.body);
+      expect(body.repositoryUrl).toBe("https://github.com/student/raft-lab");
+      expect(body.comment).toBe("Completed leader election and log compaction");
+      return {
+        ok: true,
+        status: 201,
+        json: async () => mockSubmission,
+      };
+    });
+
+    const res = await submitAssignment("asg-1", {
+      repositoryUrl: "https://github.com/student/raft-lab",
+      comment: "Completed leader election and log compaction",
+      files: [],
+    });
+    expect(res.data.id).toBe("sub-1");
+    expect(res.data.status).toBe("pending");
+  });
+
+  it("getMyAssignmentSubmission fetches the learner's submission", async () => {
+    const mockSubmission = {
+      data: {
+        id: "sub-1",
+        assignmentId: "asg-1",
+        status: "passed",
+        revisionCount: 1,
+        revisions: [],
+        grades: [
+          {
+            id: "grade-1",
+            score: 95,
+            outcome: "passed",
+            feedback: "Excellent raft consensus implementation",
+          },
+        ],
+      },
+    };
+
+    global.fetch = vi.fn().mockImplementation(async (url, init) => {
+      expect(url).toContain("/v1/academy/assignments/asg-1/submissions/me");
+      expect(init.method).toBe("GET");
+      return {
+        ok: true,
+        status: 200,
+        json: async () => mockSubmission,
+      };
+    });
+
+    const res = await getMyAssignmentSubmission("asg-1");
+    expect(res.data.status).toBe("passed");
+    expect(res.data.grades[0].score).toBe(95);
   });
 });

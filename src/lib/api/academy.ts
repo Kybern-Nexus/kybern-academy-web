@@ -31,6 +31,18 @@ export type JoinClassSessionSuccess =
 export type AttendanceHistorySuccess =
   components["schemas"]["AttendanceHistorySuccess"];
 export type SessionRecording = components["schemas"]["SessionRecording"];
+export type Assignment = components["schemas"]["Assignment"];
+export type AssignmentListSuccess =
+  components["schemas"]["AssignmentListSuccess"];
+export type AssignmentSubmission =
+  components["schemas"]["AssignmentSubmission"];
+export type AssignmentSubmissionSuccess =
+  components["schemas"]["AssignmentSubmissionSuccess"];
+export type SubmitAssignmentRequest =
+  components["schemas"]["SubmitAssignmentRequest"];
+export type AssignmentGrade = components["schemas"]["AssignmentGrade"];
+export type AssignmentSubmissionRevision =
+  components["schemas"]["AssignmentSubmissionRevision"];
 
 import { clearCsrfToken } from "@/lib/auth/csrf";
 
@@ -290,6 +302,70 @@ export async function getMyAttendanceHistory(
     {
       method: "GET",
       searchParams: params,
+    }
+  );
+}
+
+/**
+ * List assignments for an enrolled course.
+ * GET /v1/academy/courses/{courseID}/assignments
+ */
+export async function listCourseAssignments(
+  courseId: string,
+  params?: { limit?: number; offset?: number }
+): Promise<AssignmentListSuccess> {
+  return apiClient<AssignmentListSuccess>(
+    `/v1/academy/courses/${courseId}/assignments`,
+    {
+      method: "GET",
+      searchParams: params,
+    }
+  );
+}
+
+/**
+ * Get details for a single assignment.
+ * GET /v1/academy/assignments/{assignmentID}
+ */
+export async function getAssignment(
+  assignmentId: string
+): Promise<components["schemas"]["AssignmentSuccess"]> {
+  return apiClient<components["schemas"]["AssignmentSuccess"]>(
+    `/v1/academy/assignments/${assignmentId}`,
+    {
+      method: "GET",
+    }
+  );
+}
+
+/**
+ * Retrieve the authenticated learner's submission and grading for an assignment.
+ * GET /v1/academy/assignments/{assignmentID}/submissions/me
+ */
+export async function getMyAssignmentSubmission(
+  assignmentId: string
+): Promise<AssignmentSubmissionSuccess> {
+  return apiClient<AssignmentSubmissionSuccess>(
+    `/v1/academy/assignments/${assignmentId}/submissions/me`,
+    {
+      method: "GET",
+    }
+  );
+}
+
+/**
+ * Submit or append a revision to an assignment.
+ * POST /v1/academy/assignments/{assignmentID}/submissions
+ */
+export async function submitAssignment(
+  assignmentId: string,
+  input: SubmitAssignmentRequest
+): Promise<AssignmentSubmissionSuccess> {
+  return apiClient<AssignmentSubmissionSuccess>(
+    `/v1/academy/assignments/${assignmentId}/submissions`,
+    {
+      method: "POST",
+      body: input,
     }
   );
 }
