@@ -34,25 +34,31 @@ function PaymentContent() {
   const isReturningFromProvider =
     searchParams.has("reference") || searchParams.has("trxref");
 
-  const [storedAppId, setStoredAppId] = React.useState<string | null>(null);
-  const [storedCourseId, setStoredCourseId] = React.useState<string | null>(null);
+  const storedAppId = React.useSyncExternalStore(
+    () => () => {},
+    () =>
+      typeof window !== "undefined"
+        ? sessionStorage.getItem("kybern_application_id")
+        : null,
+    () => null
+  );
+
+  const storedCourseId = React.useSyncExternalStore(
+    () => () => {},
+    () =>
+      typeof window !== "undefined"
+        ? sessionStorage.getItem("kybern_course_id")
+        : null,
+    () => null
+  );
 
   React.useEffect(() => {
     if (typeof window !== "undefined") {
       if (urlAppId) {
         sessionStorage.setItem("kybern_application_id", urlAppId);
-        setStoredAppId(urlAppId);
-      } else {
-        const saved = sessionStorage.getItem("kybern_application_id");
-        if (saved) setStoredAppId(saved);
       }
-
       if (urlCourseId) {
         sessionStorage.setItem("kybern_course_id", urlCourseId);
-        setStoredCourseId(urlCourseId);
-      } else {
-        const saved = sessionStorage.getItem("kybern_course_id");
-        if (saved) setStoredCourseId(saved);
       }
     }
   }, [urlAppId, urlCourseId]);

@@ -85,32 +85,29 @@ function ApplicationForm({
   const savingRef = React.useRef(false);
   const pendingUpdateRef = React.useRef<ApplicationProfileInput | null>(null);
 
-  const saveLatestDraft = React.useCallback(
-    async (data: ApplicationProfileInput) => {
-      if (savingRef.current) {
-        pendingUpdateRef.current = data;
-        return;
+  const saveLatestDraft = async (data: ApplicationProfileInput) => {
+    if (savingRef.current) {
+      pendingUpdateRef.current = data;
+      return;
+    }
+    savingRef.current = true;
+    try {
+      await draftMutation.mutateAsync(data);
+    } catch (err) {
+      if (err instanceof KybernApiError && err.status === 409) {
+        // If server reports 409 Conflict, application state advanced or changed.
+        // Invalidate to synchronize application progress immediately.
+        void queryClient.invalidateQueries({ queryKey: ["application-start"] });
       }
-      savingRef.current = true;
-      try {
-        await draftMutation.mutateAsync(data);
-      } catch (err) {
-        if (err instanceof KybernApiError && err.status === 409) {
-          // If server reports 409 Conflict, application state advanced or changed.
-          // Invalidate to synchronize application progress immediately.
-          void queryClient.invalidateQueries({ queryKey: ["application-start"] });
-        }
-      } finally {
-        savingRef.current = false;
-        if (pendingUpdateRef.current) {
-          const next = pendingUpdateRef.current;
-          pendingUpdateRef.current = null;
-          void saveLatestDraft(next);
-        }
+    } finally {
+      savingRef.current = false;
+      if (pendingUpdateRef.current) {
+        const next = pendingUpdateRef.current;
+        pendingUpdateRef.current = null;
+        void saveLatestDraft(next);
       }
-    },
-    [draftMutation, queryClient]
-  );
+    }
+  };
 
   const handleFieldChange = <K extends keyof ApplicationProfileInput>(
     field: K,
