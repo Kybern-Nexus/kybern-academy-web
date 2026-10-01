@@ -6,6 +6,9 @@ import {
   saveApplicationDraft,
   submitApplicationForPayment,
   initializeEnrollmentCheckout,
+  getPublishedCourseCurriculum,
+  listCourseClassSessions,
+  joinClassSession,
 } from "./academy";
 import { getCsrfToken, setCsrfToken, clearCsrfToken } from "@/lib/auth/csrf";
 
@@ -165,5 +168,107 @@ describe("Academy API Client Functions", () => {
     expect(res.data.amountMinor).toBe(75000000);
     expect(res.data.currency).toBe("NGN");
     expect(res.data.authorizationUrl).toContain("paystack.com");
+  });
+
+  it("getPublishedCourseCurriculum requests the course curriculum endpoint", async () => {
+    const mockCurriculum = {
+      data: {
+        version: { id: "curriculum-v1", courseId: "course-123", status: "published" },
+        weeks: [
+          {
+            id: "week-1",
+            position: 1,
+            title: "Distributed Systems Foundations",
+            summary: "Consensus, replication, and CAP theorem",
+            materials: [
+              {
+                id: "mat-1",
+                position: 1,
+                kind: "repository",
+                title: "Raft Consensus Starter",
+                url: "https://github.com/kybern/raft-starter",
+                description: "Lab repo",
+              },
+            ],
+          },
+        ],
+      },
+    };
+
+    global.fetch = vi.fn().mockImplementation(async (url, init) => {
+      expect(url).toContain("/v1/academy/courses/course-123/curriculum");
+      expect(init.method).toBe("GET");
+      return {
+        ok: true,
+        status: 200,
+        json: async () => mockCurriculum,
+      };
+    });
+
+    const res = await getPublishedCourseCurriculum("course-123");
+    expect(res.data.weeks).toHaveLength(1);
+    expect(res.data.weeks[0].title).toBe("Distributed Systems Foundations");
+  });
+
+  it("listCourseClassSessions sends query pagination params", async () => {
+    const mockSessions = {
+      data: [
+        {
+          id: "session-1",
+          courseId: "course-123",
+          title: "Live Lecture: Raft Leader Election",
+          startsAt: "2026-10-10T18:00:00Z",
+          endsAt: "2026-10-10T20:00:00Z",
+          status: "scheduled",
+          recordings: [],
+        },
+      ],
+      meta: { limit: 20, offset: 0, total: 1 },
+    };
+
+    global.fetch = vi.fn().mockImplementation(async (url, init) => {
+      expect(url).toContain("/v1/academy/courses/course-123/sessions?limit=20&offset=0");
+      expect(init.method).toBe("GET");
+      return {
+        ok: true,
+        status: 200,
+        json: async () => mockSessions,
+      };
+    });
+
+    const res = await listCourseClassSessions("course-123", { limit: 20, offset: 0 });
+    expect(res.data).toHaveLength(1);
+    expect(res.data[0].title).toContain("Raft Leader Election");
+  });
+
+  it("joinClassSession posts with CSRF token and returns meeting URL", async () => {
+    setCsrfToken("csrf_token_session_join");
+    const mockJoin = {
+      data: {
+        meetingUrl: "https://meet.kybern.edu/room-xyz",
+        recorded: true,
+        attendance: {
+          id: "att-1",
+          sessionId: "session-1",
+          userId: "user-1",
+          firstJoinedAt: "2026-10-10T18:01:00Z",
+        },
+      },
+    };
+
+    global.fetch = vi.fn().mockImplementation(async (url, init) => {
+      expect(url).toContain("/v1/academy/sessions/session-1/join");
+      expect(init.method).toBe("POST");
+      expect(init.headers["X-CSRF-Token"]).toBe("csrf_token_session_join");
+      return {
+        ok: true,
+        status: 200,
+        json: async () => mockJoin,
+      };
+    });
+
+    const res = await joinClassSession("session-1");
+    expect(res.data.meetingUrl).toBe("https://meet.kybern.edu/room-xyz");
+    expect(res.data.recorded).toBe(true);
   });
 });

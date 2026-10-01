@@ -18,6 +18,19 @@ export type ApplicantSessionSuccess =
 export type LearnerEnrollment = components["schemas"]["LearnerEnrollment"];
 export type LearnerEnrollmentListSuccess =
   components["schemas"]["LearnerEnrollmentListSuccess"];
+export type CurriculumContent = components["schemas"]["CurriculumContent"];
+export type CurriculumWeek = components["schemas"]["CurriculumWeek"];
+export type CurriculumMaterial = components["schemas"]["CurriculumMaterial"];
+export type CurriculumContentSuccess =
+  components["schemas"]["CurriculumContentSuccess"];
+export type ClassSession = components["schemas"]["ClassSession"];
+export type ClassSessionListSuccess =
+  components["schemas"]["ClassSessionListSuccess"];
+export type JoinClassSessionSuccess =
+  components["schemas"]["JoinClassSessionSuccess"];
+export type AttendanceHistorySuccess =
+  components["schemas"]["AttendanceHistorySuccess"];
+export type SessionRecording = components["schemas"]["SessionRecording"];
 
 import { clearCsrfToken } from "@/lib/auth/csrf";
 
@@ -200,6 +213,85 @@ export async function listMyEnrollments(): Promise<LearnerEnrollmentListSuccess>
   return apiClient<LearnerEnrollmentListSuccess>("/v1/academy/enrollments/me", {
     method: "GET",
   });
+}
+
+/**
+ * Read the published curriculum content (weeks, modules, materials) for an enrolled course.
+ * GET /v1/academy/courses/{courseID}/curriculum
+ */
+export async function getPublishedCourseCurriculum(
+  courseId: string
+): Promise<CurriculumContentSuccess> {
+  return apiClient<CurriculumContentSuccess>(
+    `/v1/academy/courses/${courseId}/curriculum`,
+    {
+      method: "GET",
+    }
+  );
+}
+
+/**
+ * List class sessions for an enrolled course.
+ * GET /v1/academy/courses/{courseID}/sessions
+ */
+export async function listCourseClassSessions(
+  courseId: string,
+  params?: { limit?: number; offset?: number }
+): Promise<ClassSessionListSuccess> {
+  return apiClient<ClassSessionListSuccess>(
+    `/v1/academy/courses/${courseId}/sessions`,
+    {
+      method: "GET",
+      searchParams: params,
+    }
+  );
+}
+
+/**
+ * Read one class session and its published recordings.
+ * GET /v1/academy/sessions/{sessionID}
+ */
+export async function getClassSession(
+  sessionId: string
+): Promise<components["schemas"]["ClassSessionSuccess"]> {
+  return apiClient<components["schemas"]["ClassSessionSuccess"]>(
+    `/v1/academy/sessions/${sessionId}`,
+    {
+      method: "GET",
+    }
+  );
+}
+
+/**
+ * Join a live class session, record learner attendance, and obtain the secure meeting URL.
+ * POST /v1/academy/sessions/{sessionID}/join
+ */
+export async function joinClassSession(
+  sessionId: string
+): Promise<JoinClassSessionSuccess> {
+  return apiClient<JoinClassSessionSuccess>(
+    `/v1/academy/sessions/${sessionId}/join`,
+    {
+      method: "POST",
+    }
+  );
+}
+
+/**
+ * Retrieve the authenticated learner's attendance history for a course.
+ * GET /v1/academy/courses/{courseID}/attendance/me
+ */
+export async function getMyAttendanceHistory(
+  courseId: string,
+  params?: { limit?: number; offset?: number }
+): Promise<AttendanceHistorySuccess> {
+  return apiClient<AttendanceHistorySuccess>(
+    `/v1/academy/courses/${courseId}/attendance/me`,
+    {
+      method: "GET",
+      searchParams: params,
+    }
+  );
 }
 
 
