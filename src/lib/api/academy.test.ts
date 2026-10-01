@@ -18,6 +18,13 @@ import {
   submitLabFix,
   getEnrollmentBilling,
   initializeInstallmentCheckout,
+  listDiscussionThreads,
+  createDiscussionThread,
+  getDiscussionThread,
+  createDiscussionReply,
+  resolveDiscussionThread,
+  setDiscussionReaction,
+  removeDiscussionReaction,
 } from "./academy";
 import { getCsrfToken, setCsrfToken, clearCsrfToken } from "@/lib/auth/csrf";
 
@@ -574,5 +581,251 @@ describe("Academy API Client Functions", () => {
     expect(res.data.currency).toBe("NGN");
     expect(res.data.authorizationUrl).toContain("paystack.com/inst-abc123");
   });
+
+  it("listDiscussionThreads queries course discussions with search filters", async () => {
+    const mockList = {
+      data: [
+        {
+          id: "thread-1",
+          courseId: "course-123",
+          authorUserId: "user-1",
+          category: "question",
+          status: "open",
+          title: "How to handle Raft network partitions?",
+          content: "In scenario 3, does leader step down immediately?",
+          replyCount: 2,
+          reactionCounts: { like: 4 },
+          viewerReactions: ["like"],
+          createdAt: "2026-10-01T10:00:00Z",
+          updatedAt: "2026-10-01T10:00:00Z",
+        },
+      ],
+      meta: { limit: 20, offset: 0, total: 1 },
+    };
+
+    global.fetch = vi.fn().mockImplementation(async (url, init) => {
+      expect(url).toContain("/v1/academy/courses/course-123/discussions?category=question");
+      expect(init.method).toBe("GET");
+      return {
+        ok: true,
+        status: 200,
+        json: async () => mockList,
+      };
+    });
+
+    const res = await listDiscussionThreads("course-123", { category: "question" });
+    expect(res.data).toHaveLength(1);
+    expect(res.data[0].title).toContain("Raft network partitions");
+  });
+
+  it("createDiscussionThread sends new topic with CSRF token", async () => {
+    const mockThread = {
+      data: {
+        id: "thread-2",
+        courseId: "course-123",
+        authorUserId: "user-1",
+        category: "debugging",
+        status: "open",
+        title: "Goroutine leak in connection pooling",
+        content: "Trace output attached",
+        replyCount: 0,
+        reactionCounts: {},
+        viewerReactions: [],
+        createdAt: "2026-10-01T10:00:00Z",
+        updatedAt: "2026-10-01T10:00:00Z",
+      },
+    };
+
+    global.fetch = vi.fn().mockImplementation(async (url, init) => {
+      expect(url).toContain("/v1/academy/courses/course-123/discussions");
+      expect(init.method).toBe("POST");
+      const body = JSON.parse(init.body);
+      expect(body.title).toBe("Goroutine leak in connection pooling");
+      return {
+        ok: true,
+        status: 201,
+        json: async () => mockThread,
+      };
+    });
+
+    const res = await createDiscussionThread("course-123", {
+      title: "Goroutine leak in connection pooling",
+      content: "Trace output attached",
+      category: "debugging",
+    });
+    expect(res.data.id).toBe("thread-2");
+    expect(res.data.category).toBe("debugging");
+  });
+
+  it("getDiscussionThread retrieves detail and replies", async () => {
+    const mockDetail = {
+      data: {
+        thread: {
+          id: "thread-1",
+          courseId: "course-123",
+          authorUserId: "user-1",
+          category: "question",
+          status: "open",
+          title: "How to handle Raft network partitions?",
+          content: "Details...",
+          replyCount: 1,
+          reactionCounts: {},
+          viewerReactions: [],
+          createdAt: "2026-10-01T10:00:00Z",
+          updatedAt: "2026-10-01T10:00:00Z",
+        },
+        replies: [
+          {
+            id: "reply-1",
+            threadId: "thread-1",
+            courseId: "course-123",
+            authorUserId: "instructor-1",
+            status: "open",
+            content: "The leader discovers it cannot form a quorum...",
+            reactionCounts: { helpful: 3 },
+            viewerReactions: ["helpful"],
+            createdAt: "2026-10-01T11:00:00Z",
+            updatedAt: "2026-10-01T11:00:00Z",
+          },
+        ],
+        repliesMeta: { limit: 50, offset: 0, total: 1 },
+      },
+    };
+
+    global.fetch = vi.fn().mockImplementation(async (url, init) => {
+      expect(url).toContain("/v1/academy/discussions/thread-1");
+      expect(init.method).toBe("GET");
+      return {
+        ok: true,
+        status: 200,
+        json: async () => mockDetail,
+      };
+    });
+
+    const res = await getDiscussionThread("thread-1");
+    expect(res.data.thread.id).toBe("thread-1");
+    expect(res.data.replies).toHaveLength(1);
+    expect(res.data.replies[0].content).toContain("leader discovers");
+  });
+
+  it("createDiscussionReply posts answer to thread", async () => {
+    const mockReply = {
+      data: {
+        id: "reply-2",
+        threadId: "thread-1",
+        courseId: "course-123",
+        authorUserId: "user-2",
+        status: "open",
+        content: "I also observed this behavior in lab 2.",
+        reactionCounts: {},
+        viewerReactions: [],
+        createdAt: "2026-10-01T12:00:00Z",
+        updatedAt: "2026-10-01T12:00:00Z",
+      },
+    };
+
+    global.fetch = vi.fn().mockImplementation(async (url, init) => {
+      expect(url).toContain("/v1/academy/discussions/thread-1/replies");
+      expect(init.method).toBe("POST");
+      const body = JSON.parse(init.body);
+      expect(body.content).toBe("I also observed this behavior in lab 2.");
+      return {
+        ok: true,
+        status: 201,
+        json: async () => mockReply,
+      };
+    });
+
+    const res = await createDiscussionReply("thread-1", {
+      content: "I also observed this behavior in lab 2.",
+    });
+    expect(res.data.id).toBe("reply-2");
+  });
+
+  it("setDiscussionReaction and removeDiscussionReaction call correct endpoints", async () => {
+    const mockSuccess = {
+      data: {
+        active: true,
+        changed: true,
+        reaction: {
+          id: "react-1",
+          entityType: "thread",
+          entityId: "thread-1",
+          reactionType: "like",
+          active: true,
+          createdAt: "2026-10-01T12:00:00Z",
+          updatedAt: "2026-10-01T12:00:00Z",
+        },
+      },
+    };
+
+    global.fetch = vi.fn().mockImplementation(async (url, init) => {
+      expect(url).toContain("/v1/academy/discussion-entities/thread/thread-1/reactions/like");
+      expect(init.method).toBe("PUT");
+      return {
+        ok: true,
+        status: 200,
+        json: async () => mockSuccess,
+      };
+    });
+
+    const res = await setDiscussionReaction("thread", "thread-1", "like");
+    expect(res.data.active).toBe(true);
+    expect(res.data.reaction.reactionType).toBe("like");
+
+    global.fetch = vi.fn().mockImplementation(async (url, init) => {
+      expect(url).toContain("/v1/academy/discussion-entities/thread/thread-1/reactions/like");
+      expect(init.method).toBe("DELETE");
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          data: { active: false, changed: true },
+        }),
+      };
+    });
+
+    const delRes = await removeDiscussionReaction("thread", "thread-1", "like");
+    expect(delRes.data.active).toBe(false);
+  });
+
+  it("resolveDiscussionThread posts resolve command with expectedUpdatedAt", async () => {
+    const mockResolved = {
+      data: {
+        id: "thread-1",
+        courseId: "course-123",
+        authorUserId: "user-1",
+        category: "question",
+        status: "resolved",
+        title: "How to handle Raft network partitions?",
+        content: "Details...",
+        replyCount: 1,
+        reactionCounts: {},
+        viewerReactions: [],
+        createdAt: "2026-10-01T10:00:00Z",
+        updatedAt: "2026-10-01T13:00:00Z",
+        resolvedAt: "2026-10-01T13:00:00Z",
+      },
+    };
+
+    global.fetch = vi.fn().mockImplementation(async (url, init) => {
+      expect(url).toContain("/v1/academy/discussions/thread-1/resolve");
+      expect(init.method).toBe("POST");
+      const body = JSON.parse(init.body);
+      expect(body.expectedUpdatedAt).toBe("2026-10-01T10:00:00Z");
+      return {
+        ok: true,
+        status: 200,
+        json: async () => mockResolved,
+      };
+    });
+
+    const res = await resolveDiscussionThread("thread-1", {
+      expectedUpdatedAt: "2026-10-01T10:00:00Z",
+    });
+    expect(res.data.status).toBe("resolved");
+    expect(res.data.resolvedAt).toBeDefined();
+  });
 });
+
 

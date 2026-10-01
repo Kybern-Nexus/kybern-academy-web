@@ -62,6 +62,26 @@ export type EnrollmentInstallmentPlan =
 export type EnrollmentInstallment =
   components["schemas"]["EnrollmentInstallment"];
 export type BillingReceipt = components["schemas"]["BillingReceipt"];
+export type DiscussionThread = components["schemas"]["DiscussionThread"];
+export type DiscussionReply = components["schemas"]["DiscussionReply"];
+export type DiscussionThreadSuccess =
+  components["schemas"]["DiscussionThreadSuccess"];
+export type DiscussionReplySuccess =
+  components["schemas"]["DiscussionReplySuccess"];
+export type DiscussionThreadListSuccess =
+  components["schemas"]["DiscussionThreadListSuccess"];
+export type DiscussionDetailSuccess =
+  components["schemas"]["DiscussionDetailSuccess"];
+export type DiscussionThreadRequest =
+  components["schemas"]["DiscussionThreadRequest"];
+export type DiscussionReplyRequest =
+  components["schemas"]["DiscussionReplyRequest"];
+export type ResolveDiscussionRequest =
+  components["schemas"]["ResolveDiscussionRequest"];
+export type DiscussionReactionMutationSuccess =
+  components["schemas"]["DiscussionReactionMutationSuccess"];
+export type DiscussionReactionRemovalSuccess =
+  components["schemas"]["DiscussionReactionRemovalSuccess"];
 
 import { clearCsrfToken } from "@/lib/auth/csrf";
 
@@ -474,6 +494,129 @@ export async function initializeInstallmentCheckout(
     }
   );
 }
+
+/**
+ * List discussion threads for a course.
+ * GET /v1/academy/courses/{courseID}/discussions
+ */
+export async function listDiscussionThreads(
+  courseId: string,
+  params?: {
+    category?: "learning" | "question" | "debugging";
+    status?: "open" | "resolved" | "removed";
+    limit?: number;
+    offset?: number;
+  }
+): Promise<DiscussionThreadListSuccess> {
+  return apiClient<DiscussionThreadListSuccess>(
+    `/v1/academy/courses/${courseId}/discussions`,
+    {
+      method: "GET",
+      searchParams: params,
+    }
+  );
+}
+
+/**
+ * Create a new discussion thread in a course.
+ * POST /v1/academy/courses/{courseID}/discussions
+ */
+export async function createDiscussionThread(
+  courseId: string,
+  input: DiscussionThreadRequest
+): Promise<DiscussionThreadSuccess> {
+  return apiClient<DiscussionThreadSuccess>(
+    `/v1/academy/courses/${courseId}/discussions`,
+    {
+      method: "POST",
+      body: input,
+    }
+  );
+}
+
+/**
+ * Get a single discussion thread with its replies.
+ * GET /v1/academy/discussions/{threadID}
+ */
+export async function getDiscussionThread(
+  threadId: string
+): Promise<DiscussionDetailSuccess> {
+  return apiClient<DiscussionDetailSuccess>(
+    `/v1/academy/discussions/${threadId}`,
+    {
+      method: "GET",
+    }
+  );
+}
+
+/**
+ * Add a reply to a discussion thread.
+ * POST /v1/academy/discussions/{threadID}/replies
+ */
+export async function createDiscussionReply(
+  threadId: string,
+  input: DiscussionReplyRequest
+): Promise<DiscussionReplySuccess> {
+  return apiClient<DiscussionReplySuccess>(
+    `/v1/academy/discussions/${threadId}/replies`,
+    {
+      method: "POST",
+      body: input,
+    }
+  );
+}
+
+/**
+ * Mark a discussion thread as resolved.
+ * POST /v1/academy/discussions/{threadID}/resolve
+ */
+export async function resolveDiscussionThread(
+  threadId: string,
+  input: ResolveDiscussionRequest
+): Promise<DiscussionThreadSuccess> {
+  return apiClient<DiscussionThreadSuccess>(
+    `/v1/academy/discussions/${threadId}/resolve`,
+    {
+      method: "POST",
+      body: input,
+    }
+  );
+}
+
+/**
+ * Set a reaction on a thread or reply.
+ * PUT /v1/academy/discussion-entities/{entityType}/{entityID}/reactions/{reactionType}
+ */
+export async function setDiscussionReaction(
+  entityType: "thread" | "reply",
+  entityId: string,
+  reactionType: "like" | "helpful" | "insightful" | "celebrate"
+): Promise<DiscussionReactionMutationSuccess> {
+  return apiClient<DiscussionReactionMutationSuccess>(
+    `/v1/academy/discussion-entities/${entityType}/${entityId}/reactions/${reactionType}`,
+    {
+      method: "PUT",
+    }
+  );
+}
+
+/**
+ * Remove a reaction on a thread or reply.
+ * DELETE /v1/academy/discussion-entities/{entityType}/{entityID}/reactions/{reactionType}
+ */
+export async function removeDiscussionReaction(
+  entityType: "thread" | "reply",
+  entityId: string,
+  reactionType: "like" | "helpful" | "insightful" | "celebrate"
+): Promise<DiscussionReactionRemovalSuccess> {
+  return apiClient<DiscussionReactionRemovalSuccess>(
+    `/v1/academy/discussion-entities/${entityType}/${entityId}/reactions/${reactionType}`,
+    {
+      method: "DELETE",
+    }
+  );
+}
+
 
 
 
