@@ -1,0 +1,191 @@
+import { apiClient } from "@/lib/api/client";
+import type { components } from "@/lib/api/schema";
+
+export type Cohort = components["schemas"]["Cohort"];
+export type Course = components["schemas"]["Course"];
+export type CohortListSuccess = components["schemas"]["CohortListSuccess"];
+export type CourseListSuccess = components["schemas"]["CourseListSuccess"];
+export type ApplicationProgressSuccess =
+  components["schemas"]["ApplicationProgressSuccess"];
+export type ApplicationProgress = components["schemas"]["ApplicationProgress"];
+export type ApplicationSubmissionSuccess =
+  components["schemas"]["ApplicationSubmissionSuccess"];
+export type CheckoutSuccess = components["schemas"]["CheckoutSuccess"];
+export type ApplicationProfileInput =
+  components["schemas"]["ApplicationProfileInput"];
+export type ApplicantSessionSuccess =
+  components["schemas"]["ApplicantSessionSuccess"];
+
+import { clearCsrfToken } from "@/lib/auth/csrf";
+
+/**
+ * List cohorts currently accepting applications.
+ * GET /v1/academy/cohorts
+ */
+export async function listOpenCohorts(params?: {
+  limit?: number;
+  offset?: number;
+}): Promise<CohortListSuccess> {
+  return apiClient<CohortListSuccess>("/v1/academy/cohorts", {
+    method: "GET",
+    searchParams: params,
+  });
+}
+
+/**
+ * Retrieve a single cohort by its UUID or slug code.
+ */
+export async function getCohortById(
+  cohortIdentifier: string
+): Promise<Cohort | null> {
+  const result = await listOpenCohorts({ limit: 50 });
+  const cohort = result.data.find(
+    (c) => c.id === cohortIdentifier || c.code === cohortIdentifier
+  );
+  return cohort || null;
+}
+
+/**
+ * List published, positively priced courses in an open cohort.
+ * GET /v1/academy/cohorts/{cohortID}/courses
+ */
+export async function listOpenCohortCourses(
+  cohortID: string
+): Promise<CourseListSuccess> {
+  return apiClient<CourseListSuccess>(`/v1/academy/cohorts/${cohortID}/courses`, {
+    method: "GET",
+  });
+}
+
+/**
+ * Request application access via magic link (non-enumerating).
+ * POST /v1/academy/application-access/request
+ */
+export async function requestApplicationAccess(email: string): Promise<void> {
+  await apiClient<void>("/v1/academy/application-access/request", {
+    method: "POST",
+    body: { email },
+  });
+}
+
+/**
+ * Confirm application access token.
+ * POST /v1/academy/application-access/confirm
+ */
+export async function confirmApplicationAccess(
+  token: string
+): Promise<ApplicantSessionSuccess> {
+  return apiClient<ApplicantSessionSuccess>(
+    "/v1/academy/application-access/confirm",
+    { method: "POST", body: { token } }
+  );
+}
+
+/**
+ * Revoke applicant session and clear CSRF token.
+ * POST /v1/academy/application-access/logout
+ */
+export async function logoutApplicationAccess(): Promise<void> {
+  try {
+    await apiClient<void>("/v1/academy/application-access/logout", {
+      method: "POST",
+    });
+  } finally {
+    clearCsrfToken();
+  }
+}
+
+/**
+ * Start or resume the authenticated applicant's application for a course.
+ * POST /v1/academy/applications/start
+ */
+export async function startOrResumeApplication(
+  cohortId: string,
+  courseId: string
+): Promise<ApplicationProgressSuccess> {
+  return apiClient<ApplicationProgressSuccess>("/v1/academy/applications/start", {
+    method: "POST",
+    body: { cohortId, courseId },
+  });
+}
+
+/**
+ * Retrieve current applicant draft/progress for a course.
+ * GET /v1/academy/applications/progress
+ */
+export async function getApplicationProgress(
+  courseId: string
+): Promise<ApplicationProgressSuccess> {
+  return apiClient<ApplicationProgressSuccess>(
+    "/v1/academy/applications/progress",
+    {
+      method: "GET",
+      searchParams: { courseId },
+    }
+  );
+}
+
+/**
+ * Replace the authenticated applicant's saved form snapshot (autosave).
+ * PUT /v1/academy/applications/{applicationID}/draft
+ */
+export async function saveApplicationDraft(
+  applicationId: string,
+  profile: ApplicationProfileInput
+): Promise<ApplicationProgressSuccess> {
+  return apiClient<ApplicationProgressSuccess>(
+    `/v1/academy/applications/${applicationId}/draft`,
+    {
+      method: "PUT",
+      body: profile,
+    }
+  );
+}
+
+/**
+ * Validate complete form and hold a seat reservation.
+ * POST /v1/academy/applications/{applicationID}/submit
+ */
+export async function submitApplicationForPayment(
+  applicationId: string,
+  paymentPlan: "full" | "installments" = "full"
+): Promise<ApplicationSubmissionSuccess> {
+  return apiClient<ApplicationSubmissionSuccess>(
+    `/v1/academy/applications/${applicationId}/submit`,
+    {
+      method: "POST",
+      body: { paymentPlan },
+    }
+  );
+}
+
+/**
+ * Renew an expired seat reservation for an application.
+ * POST /v1/academy/applications/{applicationID}/renew
+ */
+export async function renewApplicationReservation(
+  applicationId: string
+): Promise<ApplicationSubmissionSuccess> {
+  return apiClient<ApplicationSubmissionSuccess>(
+    `/v1/academy/applications/${applicationId}/renew`,
+    {
+      method: "POST",
+    }
+  );
+}
+
+/**
+ * Initialize or resume a server-priced Paystack checkout.
+ * POST /v1/academy/applications/{applicationID}/checkout
+ */
+export async function initializeEnrollmentCheckout(
+  applicationId: string
+): Promise<CheckoutSuccess> {
+  return apiClient<CheckoutSuccess>(
+    `/v1/academy/applications/${applicationId}/checkout`,
+    {
+      method: "POST",
+    }
+  );
+}
+
