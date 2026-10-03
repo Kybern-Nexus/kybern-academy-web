@@ -619,13 +619,13 @@ function ApplicationForm({
         {/* STEP 4: Review & Submit (review) */}
         {currentStep === 4 && (
           <form onSubmit={handleFinalSubmit}>
-            <div className="mb-6 flex items-start gap-3 rounded-xl bg-[#f6f3e9] p-4 dark:bg-[#302b1d]">
-              <BadgeCheck className="mt-0.5 h-5 w-5 shrink-0 text-[#98772f]" />
+            <div className="mb-6 flex items-start gap-3 rounded-xl border border-transparent dark:border-[#ab8a3e]/40 bg-[#f6f3e9] dark:bg-[#302b1d] p-4">
+              <BadgeCheck className="mt-0.5 h-5 w-5 shrink-0 text-[#98772f] dark:text-[#c39a3b]" />
               <div>
-                <p className="text-xs font-bold text-text-primary">
+                <p className="text-xs font-bold text-[#20231f] dark:text-[#f1efe8]">
                   Everything look right?
                 </p>
-                <p className="mt-1 text-[11px] leading-4 text-text-secondary">
+                <p className="mt-1 text-[11px] leading-4 text-[#5f615a] dark:text-[#c8c6bc]">
                   You can edit any section before you submit. Submitting starts a 30-minute seat hold while you complete checkout.
                 </p>
               </div>

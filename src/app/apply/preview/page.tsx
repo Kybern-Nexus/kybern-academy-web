@@ -692,11 +692,11 @@ export default function ApplicationFlowPreviewPage() {
           {/* VIEW: Screen 08 Review & Submit */}
           {current === "review" && (
             <section className="panel rounded-2xl border border-zinc-200 bg-white p-6 shadow-xs sm:p-8 dark:border-zinc-800 dark:bg-[#1a1d18]">
-              <div className="mb-5 flex items-start gap-3 rounded-xl bg-[#f6f3e9] p-4 dark:bg-[#302b1d]">
-                <BadgeCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#98772f]" />
+              <div className="mb-5 flex items-start gap-3 rounded-xl border border-transparent dark:border-[#ab8a3e]/40 bg-[#f6f3e9] dark:bg-[#302b1d] p-4">
+                <BadgeCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#98772f] dark:text-[#c39a3b]" />
                 <div>
-                  <p className="text-xs font-bold">Everything look right?</p>
-                  <p className="mt-1 text-[11px] leading-4 text-zinc-500 dark:text-zinc-400">
+                  <p className="text-xs font-bold text-[#20231f] dark:text-[#f1efe8]">Everything look right?</p>
+                  <p className="mt-1 text-[11px] leading-4 text-[#5f615a] dark:text-[#c8c6bc]">
                     You can edit any section before you submit. Submitting starts a 30-minute seat hold while you complete checkout.
                   </p>
                 </div>

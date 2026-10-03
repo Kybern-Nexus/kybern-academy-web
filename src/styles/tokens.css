@@ -34,7 +34,9 @@
   color-scheme: light dark;
 }
 
-.dark {
+.dark,
+.dark-mode,
+html.dark {
   /* Surface Tokens (Warm organic dark theme from design #141612) */
   --color-surface-canvas: #141612;
   --color-surface-subtle: #20231f;

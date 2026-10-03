@@ -1116,14 +1116,14 @@ export default function HomePage() {
           onClick={() => setSelectedItem(null)}
         >
           <div
-            className="relative w-full max-w-[500px] overflow-hidden rounded-2xl bg-[#fbfaf7] dark:bg-[#1d201b] p-6 sm:p-8 shadow-2xl border border-[#e8e5de] dark:border-[#383a32]"
+            className="relative w-full max-w-[500px] overflow-hidden rounded-2xl bg-surface-raised dark:bg-[#1d201b] p-6 sm:p-8 shadow-2xl border border-border-default dark:border-[#383a32] text-text-primary dark:text-[#f1efe8]"
             onClick={(e) => e.stopPropagation()}
           >
             <button
               type="button"
               onClick={() => setSelectedItem(null)}
               aria-label="Close dialog"
-              className="absolute right-4 top-4 grid h-8 w-8 place-items-center rounded-full text-[#77776f] hover:bg-[#efede7] dark:hover:bg-[#292b24]"
+              className="absolute right-4 top-4 grid h-8 w-8 place-items-center rounded-full text-[#77776f] dark:text-[#aaa99f] hover:bg-[#efede7] dark:hover:bg-[#292b24] transition-colors"
             >
               <X className="h-4 w-4" />
             </button>
@@ -1145,7 +1145,7 @@ export default function HomePage() {
             </p>
 
             {/* Cohort Details Box */}
-            <div className="mt-5 rounded-xl bg-[#f0eee8] dark:bg-[#252822] p-4 text-xs space-y-3">
+            <div className="mt-5 rounded-xl bg-[#f0eee8] dark:bg-[#252822] p-4 text-xs space-y-3 border border-transparent dark:border-[#34362f]">
               <div className="flex items-center justify-between text-[11px] font-bold text-[#20231f] dark:text-[#f1efe8]">
                 <span>Tuition: {formatCurrency(selectedItem.course.tuitionAmountMinor, selectedItem.course.currency)}</span>
                 <span className="font-mono text-xs text-[#a17e2d]">{selectedItem.cohort.code}</span>
@@ -1177,7 +1177,7 @@ export default function HomePage() {
               <button
                 type="button"
                 onClick={() => setSelectedItem(null)}
-                className="h-11 flex-1 rounded-lg border border-[#dfdcd4] dark:border-[#383a32] text-xs font-semibold text-[#20231f] dark:text-[#f1efe8] hover:bg-white dark:hover:bg-[#252822] transition-colors"
+                className="h-11 flex-1 rounded-lg border border-[#dfdcd4] dark:border-[#383a32] bg-surface-raised dark:bg-[#252822] text-xs font-semibold text-[#20231f] dark:text-[#f1efe8] hover:bg-surface-subtle dark:hover:bg-[#2e312a] transition-colors"
               >
                 Keep exploring
               </button>

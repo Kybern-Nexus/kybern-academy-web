@@ -2,6 +2,8 @@
 @import "tailwindcss";
 @import "./tokens.css";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 @theme {
   --color-surface-canvas: var(--color-surface-canvas);
   --color-surface-subtle: var(--color-surface-subtle);
@@ -61,7 +63,10 @@ body {
   background-size: 32px 32px;
 }
 
-/* Dark mode theme rules matching design */
+/* ==========================================================================
+   Dark Mode Surface & Typography Theme Overrides (Warm Organic Kybern Dark)
+   ========================================================================== */
+
 html.dark body,
 body.dark-mode,
 .dark body {
@@ -69,6 +74,7 @@ body.dark-mode,
   color: #eeeDE7 !important;
 }
 
+/* Header & Navigation in dark mode */
 .dark header,
 .dark #mobileMenu,
 body.dark-mode header,
@@ -95,6 +101,91 @@ body.dark-mode header .text-\[\#8b887f\] {
   color: #aaa99f !important;
 }
 
+/* Panels and surfaces */
+.dark .panel,
+.dark .surface,
+body.dark-mode .panel,
+body.dark-mode .surface {
+  background-color: #1a1d18 !important;
+  border-color: #34362f !important;
+}
+
+/* Modal Dialog on homepage & catalogue (resolves white background issue in dark mode) */
+.dark .bg-\[\#fbfaf7\],
+body.dark-mode .bg-\[\#fbfaf7\],
+.dark div.bg-\[\#fbfaf7\],
+body.dark-mode div.bg-\[\#fbfaf7\] {
+  background-color: #1d201b !important;
+  border-color: #383a32 !important;
+  color: #f1efe8 !important;
+}
+
+/* Review / Warning Banner (resolves white/cream low-opacity text issue in dark mode) */
+.dark .bg-\[\#f6f3e9\],
+body.dark-mode .bg-\[\#f6f3e9\],
+.dark div.bg-\[\#f6f3e9\],
+body.dark-mode div.bg-\[\#f6f3e9\] {
+  background-color: #302b1d !important;
+  border-color: #ab8a3e !important;
+}
+
+.dark .bg-\[\#f6f3e9\] p,
+body.dark-mode .bg-\[\#f6f3e9\] p {
+  color: #f1efe8 !important;
+}
+
+.dark .bg-\[\#f6f3e9\] p.text-text-secondary,
+.dark .bg-\[\#f6f3e9\] .muted,
+body.dark-mode .bg-\[\#f6f3e9\] p.text-text-secondary,
+body.dark-mode .bg-\[\#f6f3e9\] .muted {
+  color: #d5d3c8 !important;
+}
+
+/* Selected state radio cards */
+.dark .selected,
+.dark .bg-\[\#f1ead7\],
+.dark .bg-\[\#f1ead7\]\/60,
+.dark .bg-\[\#f1ead7\]\/50,
+body.dark-mode .selected,
+body.dark-mode .bg-\[\#f1ead7\],
+body.dark-mode .bg-\[\#f1ead7\]\/60,
+body.dark-mode .bg-\[\#f1ead7\]\/50 {
+  background-color: #302b1d !important;
+  border-color: #ab8a3e !important;
+}
+
+/* Icon circular / squircle containers */
+.dark .bg-\[\#f2eee2\],
+body.dark-mode .bg-\[\#f2eee2\] {
+  background-color: #302b1d !important;
+  color: #c39a3b !important;
+}
+
+.dark .bg-\[\#efeadc\],
+body.dark-mode .bg-\[\#efeadc\] {
+  background-color: #2c271d !important;
+  color: #d8bf7e !important;
+}
+
+/* Soft secondary containers */
+.dark .bg-\[\#f0eee8\],
+.dark .bg-\[\#efede7\],
+.dark .bg-\[\#f1eee5\],
+.dark .bg-\[\#f5f2e9\],
+.dark .bg-\[\#f6f5f1\],
+.dark .bg-\[\#f3f1ea\],
+body.dark-mode .bg-\[\#f0eee8\],
+body.dark-mode .bg-\[\#efede7\],
+body.dark-mode .bg-\[\#f1eee5\],
+body.dark-mode .bg-\[\#f5f2e9\],
+body.dark-mode .bg-\[\#f6f5f1\],
+body.dark-mode .bg-\[\#f3f1ea\] {
+  background-color: #252822 !important;
+  border-color: #383a32 !important;
+  color: #e8e4d9 !important;
+}
+
+/* Main section background normalization */
 .dark main section.bg-\[\#f8f7f4\],
 .dark main section.bg-white\/55,
 .dark main section.bg-white\/45,
@@ -109,37 +200,7 @@ body.dark-mode main section.bg-\[\#eae9e2\] {
   background: #20231f !important;
 }
 
-.dark .border-\[\#e9e6df\],
-.dark .border-\[\#e7e3dc\],
-body.dark-mode .border-\[\#e9e6df\],
-body.dark-mode .border-\[\#e7e3dc\] {
-  border-color: #34362f !important;
-}
-
-.dark .text-\[\#20231f\],
-.dark .text-\[\#1e211e\],
-body.dark-mode .text-\[\#20231f\],
-body.dark-mode .text-\[\#1e211e\] {
-  color: #f1efe8 !important;
-}
-
-.dark .text-\[\#696a62\],
-.dark .text-\[\#73736b\],
-.dark .text-\[\#77776f\],
-.dark .text-\[\#74746c\],
-.dark .text-\[\#6c6d65\],
-.dark .text-\[\#85847b\],
-.dark .text-\[\#85847c\],
-body.dark-mode .text-\[\#696a62\],
-body.dark-mode .text-\[\#73736b\],
-body.dark-mode .text-\[\#77776f\],
-body.dark-mode .text-\[\#74746c\],
-body.dark-mode .text-\[\#6c6d65\],
-body.dark-mode .text-\[\#85847b\],
-body.dark-mode .text-\[\#85847c\] {
-  color: #b5b4aa !important;
-}
-
+/* Cards & Articles */
 .dark article.bg-white,
 .dark .bg-white:not(header .bg-white),
 .dark details,
@@ -152,6 +213,9 @@ body.dark-mode .bg-\[\#f8f7f4\]:not(main section) {
   color: #eeeDE7 !important;
 }
 
+/* Border overrides */
+.dark .border-\[\#e9e6df\],
+.dark .border-\[\#e7e3dc\],
 .dark .border-\[\#e8e5de\],
 .dark .border-\[\#efede7\],
 .dark .border-\[\#dddbd2\],
@@ -159,6 +223,8 @@ body.dark-mode .bg-\[\#f8f7f4\]:not(main section) {
 .dark .border-\[\#dfdcd4\],
 .dark .border-\[\#e5e2db\],
 .dark .border-\[\#e5e2da\],
+body.dark-mode .border-\[\#e9e6df\],
+body.dark-mode .border-\[\#e7e3dc\],
 body.dark-mode .border-\[\#e8e5de\],
 body.dark-mode .border-\[\#efede7\],
 body.dark-mode .border-\[\#dddbd2\],
@@ -169,16 +235,32 @@ body.dark-mode .border-\[\#e5e2da\] {
   border-color: #383a32 !important;
 }
 
-.dark .bg-\[\#f0eee8\],
-.dark .bg-\[\#efede7\],
-.dark .bg-\[\#f1eee5\],
-.dark .bg-\[\#f5f2e9\],
-body.dark-mode .bg-\[\#f0eee8\],
-body.dark-mode .bg-\[\#efede7\],
-body.dark-mode .bg-\[\#f1eee5\],
-body.dark-mode .bg-\[\#f5f2e9\] {
-  background: #292b24 !important;
-  color: #e8e4d9 !important;
+/* Text primary contrast */
+.dark .text-\[\#20231f\],
+.dark .text-\[\#1e211e\],
+body.dark-mode .text-\[\#20231f\],
+body.dark-mode .text-\[\#1e211e\] {
+  color: #f1efe8 !important;
+}
+
+/* Text secondary contrast */
+.dark .text-\[\#696a62\],
+.dark .text-\[\#73736b\],
+.dark .text-\[\#77776f\],
+.dark .text-\[\#74746c\],
+.dark .text-\[\#6c6d65\],
+.dark .text-\[\#85847b\],
+.dark .text-\[\#85847c\],
+.dark .muted,
+body.dark-mode .text-\[\#696a62\],
+body.dark-mode .text-\[\#73736b\],
+body.dark-mode .text-\[\#77776f\],
+body.dark-mode .text-\[\#74746c\],
+body.dark-mode .text-\[\#6c6d65\],
+body.dark-mode .text-\[\#85847b\],
+body.dark-mode .text-\[\#85847c\],
+body.dark-mode .muted {
+  color: #b5b4aa !important;
 }
 
 .dark .text-\[\#282a24\],
@@ -198,6 +280,7 @@ body.dark-mode .text-\[\#514321\] {
   color: #e7e4da !important;
 }
 
+/* CTA button preserve dark text on gold */
 .dark .bg-\[\#c39a3b\],
 body.dark-mode .bg-\[\#c39a3b\] {
   color: #20231f !important;
@@ -208,11 +291,16 @@ body.dark-mode footer.bg-\[\#20231f\] {
   background: #0d0f0c !important;
 }
 
+/* Inputs, selects, and textareas */
 .dark input,
-body.dark-mode input {
-  background: #20231f !important;
-  color: #fff !important;
-  border-color: #45473f !important;
+.dark select,
+.dark textarea,
+body.dark-mode input,
+body.dark-mode select,
+body.dark-mode textarea {
+  background: #20231e !important;
+  color: #f2f0e9 !important;
+  border-color: #40433a !important;
 }
 
 .dark .shadow-\[0_3px_0_\#98762c\],
