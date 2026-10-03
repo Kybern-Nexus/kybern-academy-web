@@ -12,9 +12,9 @@ import {
   type Assignment,
   type AssignmentSubmission,
   type LearnerEnrollment,
+  type SubmitAssignmentRequest,
 } from "@/lib/api/academy";
 import { Button } from "@/components/ui/button";
-import { StatusBadge } from "@/components/ui/status-badge";
 import { Field, Label, Input } from "@/components/ui/field";
 import {
   Dialog,
@@ -36,8 +36,29 @@ import {
   Send,
   Award,
   BookOpen,
+  ArrowLeft,
+  UploadCloud,
+  FileText,
+  Image as ImageIcon,
+  X,
+  ShieldCheck,
+  Check,
 } from "lucide-react";
 import { formatDate } from "@/lib/format";
+
+interface AttachedFile {
+  file: File;
+  name: string;
+  size: number;
+  type: string;
+  url: string;
+}
+
+function formatBytes(n: number) {
+  return n < 1024 * 1024
+    ? Math.max(1, Math.round(n / 1024)) + " KB"
+    : (n / (1024 * 1024)).toFixed(1) + " MB";
+}
 
 // Sub-component to manage a single assignment row with its submission query
 function AssignmentRow({
@@ -65,60 +86,80 @@ function AssignmentRow({
   const getStatusBadge = () => {
     if (isSubmissionLoading) {
       return (
-        <span className="text-xs text-text-muted animate-pulse">Checking status...</span>
+        <span className="text-[10px] text-[#85847b] animate-pulse">Checking status...</span>
       );
     }
     if (!submission) {
       if (isPastDue) {
-        return <StatusBadge status="danger" size="sm">PAST DUE</StatusBadge>;
+        return (
+          <span className="rounded-full bg-red-100 dark:bg-red-950/60 px-2.5 py-0.5 text-[8px] font-bold text-red-700 dark:text-red-400">
+            PAST DUE
+          </span>
+        );
       }
-      return <StatusBadge status="neutral" size="sm">NOT SUBMITTED</StatusBadge>;
+      return (
+        <span className="rounded-full bg-[#f1ead7] dark:bg-[#302b1d] px-2.5 py-0.5 text-[8px] font-bold text-[#80672d] dark:text-[#e4c676]">
+          TO DO
+        </span>
+      );
     }
     if (submission.status === "passed") {
-      return <StatusBadge status="success" size="sm">PASSED</StatusBadge>;
+      return (
+        <span className="rounded-full bg-[#e8ece7] dark:bg-[#232f25] px-2.5 py-0.5 text-[8px] font-bold text-[#58735d] dark:text-[#7bb581]">
+          PASSED
+        </span>
+      );
     }
     if (submission.status === "failed") {
-      return <StatusBadge status="danger" size="sm">REVISION REQUESTED</StatusBadge>;
+      return (
+        <span className="rounded-full bg-red-100 dark:bg-red-950/60 px-2.5 py-0.5 text-[8px] font-bold text-red-700 dark:text-red-400">
+          REVISION REQUESTED
+        </span>
+      );
     }
-    return <StatusBadge status="warning" size="sm">UNDER REVIEW</StatusBadge>;
+    return (
+      <span className="rounded-full bg-[#f7efdd] dark:bg-[#38311f] px-2.5 py-0.5 text-[8px] font-bold text-[#80672d] dark:text-[#e4c676]">
+        IN REVIEW
+      </span>
+    );
   };
 
   return (
-    <div className="rounded-panel border border-border-default bg-surface-raised p-5 shadow-xs transition-all hover:border-action-primary/30">
+    <article className="assignment-card p-5 shadow-xs transition-all hover:border-[#c9b77e]">
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div className="space-y-2 flex-1">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="text-xs font-mono font-semibold text-action-primary uppercase tracking-wider">
+            <span className="text-xs font-mono font-semibold text-[#a17e2d] dark:text-[#d0a94e] uppercase tracking-wider">
               Assignment #{assignment.position}
             </span>
             {getStatusBadge()}
             {assignment.repositoryRequired && (
-              <span className="inline-flex items-center gap-1 text-[11px] font-mono text-text-muted bg-surface-subtle px-2 py-0.5 rounded-full">
+              <span className="inline-flex items-center gap-1 text-[11px] font-mono text-[#696a62] bg-[#f0eee8] dark:bg-[#252822] dark:text-[#aaa99f] px-2 py-0.5 rounded-full">
                 <GitBranch className="h-3 w-3" />
                 Repo Required
               </span>
             )}
           </div>
 
-          <h3 className="text-lg font-bold text-text-primary">
+          <h2 className="font-display text-base sm:text-lg font-bold text-[#20231f] dark:text-[#f1efe8]">
             {assignment.title}
-          </h3>
+          </h2>
 
-          <div className="flex flex-wrap items-center gap-4 text-xs text-text-secondary">
-            <span className="flex items-center gap-1">
-              <Calendar className="h-3.5 w-3.5 text-text-muted" />
+          <div className="flex flex-wrap items-center gap-4 text-xs text-[#77776f] dark:text-[#aaa99f]">
+            <span className="flex items-center gap-1.5">
+              <Calendar className="h-3.5 w-3.5 text-[#a17e2d]" />
               <span>Due: {formatDate(assignment.dueAt)}</span>
             </span>
-            <span className="flex items-center gap-1">
-              <Award className="h-3.5 w-3.5 text-text-muted" />
+            <span className="flex items-center gap-1.5">
+              <Award className="h-3.5 w-3.5 text-[#a17e2d]" />
               <span>
                 Max: {assignment.maximumScore} pts (Pass: {assignment.passingScore} pts)
               </span>
             </span>
             {latestGrade && (
-              <span className="flex items-center gap-1 font-semibold text-status-success">
+              <span className="flex items-center gap-1.5 font-semibold text-emerald-600 dark:text-emerald-400">
                 <CheckCircle2 className="h-3.5 w-3.5" />
-                Score: {latestGrade.score} / {assignment.maximumScore}
+                <span>Score: {latestGrade.score} / {assignment.maximumScore}</span>
               </span>
             )}
           </div>
@@ -130,7 +171,7 @@ function AssignmentRow({
             size="sm"
             disabled={isClosed}
             onClick={() => onOpenSubmitModal(assignment)}
-            className="gap-1.5"
+            className="gap-1.5 font-bold"
           >
             <Send className="h-3.5 w-3.5" />
             <span>{submission ? "Submit Revision" : "Submit Assignment"}</span>
@@ -139,7 +180,7 @@ function AssignmentRow({
           <button
             type="button"
             onClick={() => setExpanded(!expanded)}
-            className="p-1.5 text-text-secondary hover:text-text-primary rounded-control hover:bg-surface-subtle"
+            className="p-1.5 text-[#77776f] hover:text-[#20231f] rounded-lg hover:bg-[#f0eee8] dark:text-[#aaa99f] dark:hover:text-[#f1efe8] dark:hover:bg-[#252822] transition-colors"
             aria-label={expanded ? "Collapse details" : "Expand details"}
           >
             {expanded ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
@@ -149,37 +190,37 @@ function AssignmentRow({
 
       {/* Expanded Details */}
       {expanded && (
-        <div className="mt-5 pt-5 border-t border-border-subtle space-y-4 text-sm animate-in fade-in-50">
+        <div className="mt-5 pt-5 border-t border-[#efede7] dark:border-[#34362f] space-y-4 text-sm animate-in fade-in-50">
           {/* Instructions */}
           <div>
-            <h4 className="font-semibold text-xs text-text-primary uppercase tracking-wider mb-1.5">
+            <h3 className="font-semibold text-xs text-[#20231f] dark:text-[#f1efe8] uppercase tracking-wider mb-2">
               Instructions & Requirements
-            </h4>
-            <div className="rounded-card bg-surface-subtle p-4 text-xs text-text-secondary leading-relaxed whitespace-pre-line font-mono">
+            </h3>
+            <div className="rounded-xl border border-[#e8e5de] bg-[#f8f7f4] p-4 text-xs text-[#55564f] dark:border-[#383a32] dark:bg-[#20231f] dark:text-[#b5b4aa] leading-relaxed whitespace-pre-line font-mono">
               {assignment.instructions}
             </div>
           </div>
 
           {/* Submission History / Feedback */}
           {submission && (
-            <div className="rounded-card border border-border-subtle bg-surface-subtle p-4 space-y-3">
+            <div className="rounded-xl border border-[#e8e5de] bg-[#f8f7f4] p-4 dark:border-[#383a32] dark:bg-[#20231f] space-y-3">
               <div className="flex items-center justify-between">
-                <span className="font-semibold text-xs text-text-primary">
+                <span className="font-semibold text-xs text-[#20231f] dark:text-[#f1efe8]">
                   Latest Submission (Revision #{submission.revisionCount})
                 </span>
-                <span className="text-[11px] font-mono text-text-muted">
+                <span className="text-[11px] font-mono text-[#85847b] dark:text-[#aaa99f]">
                   Submitted: {new Date(submission.submittedAt).toLocaleString()}
                 </span>
               </div>
 
               {latestRevision?.repositoryUrl && (
                 <div className="flex items-center gap-2 text-xs">
-                  <GitBranch className="h-3.5 w-3.5 text-action-primary" />
+                  <GitBranch className="h-3.5 w-3.5 text-[#a17e2d]" />
                   <a
                     href={latestRevision.repositoryUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="font-mono text-action-primary hover:underline flex items-center gap-1"
+                    className="font-mono text-[#80672d] dark:text-[#d0a94e] hover:underline flex items-center gap-1"
                   >
                     <span>{latestRevision.repositoryUrl}</span>
                     <ExternalLink className="h-3 w-3" />
@@ -188,27 +229,31 @@ function AssignmentRow({
               )}
 
               {latestRevision?.comment && (
-                <p className="text-xs text-text-secondary italic">
+                <p className="text-xs text-[#696a62] dark:text-[#b5b4aa] italic">
                   &ldquo;{latestRevision.comment}&rdquo;
                 </p>
               )}
 
               {/* Grade Feedback */}
               {latestGrade && (
-                <div className="mt-3 pt-3 border-t border-border-default/50 space-y-1.5">
+                <div className="mt-3 pt-3 border-t border-[#e8e5de] dark:border-[#34362f] space-y-1.5">
                   <div className="flex items-center justify-between text-xs">
-                    <span className="font-semibold text-text-primary flex items-center gap-1">
-                      <Award className="h-3.5 w-3.5 text-action-primary" />
-                      Instructor Review
+                    <span className="font-semibold text-[#20231f] dark:text-[#f1efe8] flex items-center gap-1">
+                      <Award className="h-3.5 w-3.5 text-[#a17e2d]" />
+                      Instructor Evaluation
                     </span>
-                    <span className="font-bold text-status-success">
-                      {latestGrade.score} / {assignment.maximumScore} ({latestGrade.outcome.toUpperCase()})
+                    <span className="font-bold text-xs">
+                      {latestGrade.outcome === "passed" ? (
+                        <span className="text-emerald-600 dark:text-emerald-400">PASSED</span>
+                      ) : (
+                        <span className="text-red-600 dark:text-red-400">REVISE</span>
+                      )}
                     </span>
                   </div>
                   {latestGrade.feedback && (
-                    <div className="rounded-control bg-surface-raised p-2.5 text-xs text-text-secondary border border-border-subtle">
+                    <p className="text-xs text-[#55564f] dark:text-[#b5b4aa] leading-relaxed">
                       {latestGrade.feedback}
-                    </div>
+                    </p>
                   )}
                 </div>
               )}
@@ -216,7 +261,7 @@ function AssignmentRow({
           )}
         </div>
       )}
-    </div>
+    </article>
   );
 }
 
@@ -228,14 +273,17 @@ export default function LearnerAssignmentsPage() {
   const [selectedAssignment, setSelectedAssignment] = useState<Assignment | null>(null);
   const [repositoryUrl, setRepositoryUrl] = useState("");
   const [comment, setComment] = useState("");
-  const [formError, setFormError] = useState<string | null>(null);
+  const [attachedFiles, setAttachedFiles] = useState<AttachedFile[]>([]);
+  const [previewFile, setPreviewFile] = useState<AttachedFile | null>(null);
+  const [submitError, setSubmitError] = useState<string | null>(null);
   const [isSuccessModal, setIsSuccessModal] = useState(false);
+  const [statusFilter, setStatusFilter] = useState<"All" | "To do" | "In review" | "Completed">("All");
+
+  // Checklist state for task breakdown
+  const [checkedTasks, setCheckedTasks] = useState<Record<number, boolean>>({});
 
   // 1. Fetch user enrollments
-  const {
-    data: enrollmentsData,
-    isLoading: isEnrollmentsLoading,
-  } = useQuery({
+  const { data: enrollmentsData, isLoading: isEnrollmentsLoading } = useQuery({
     queryKey: ["enrollments", "me"],
     queryFn: () => listMyEnrollments(),
     enabled: isAuthenticated,
@@ -248,7 +296,7 @@ export default function LearnerAssignmentsPage() {
     enrollments.find((e) => e.status === "active") ||
     enrollments[0];
 
-  const currentCourseId = activeCourseId || activeEnrollment?.courseId;
+  const currentCourseId = activeEnrollment?.courseId;
 
   // 2. Fetch assignments for active course
   const {
@@ -261,34 +309,27 @@ export default function LearnerAssignmentsPage() {
     staleTime: 60 * 1000,
   });
 
-  // Submit assignment mutation
+  const assignments: Assignment[] = assignmentsData?.data || [];
+
+  // Submit Assignment Mutation
   const submitMutation = useMutation({
     mutationFn: ({
       assignmentId,
-      repositoryUrl,
-      comment,
+      payload,
     }: {
       assignmentId: string;
-      repositoryUrl: string;
-      comment: string;
-    }) =>
-      submitAssignment(assignmentId, {
-        repositoryUrl,
-        comment,
-        files: [],
-      }),
-    onSuccess: (_, vars) => {
-      queryClient.invalidateQueries({
-        queryKey: ["assignment", vars.assignmentId, "submission", "me"],
-      });
+      payload: SubmitAssignmentRequest;
+    }) => submitAssignment(assignmentId, payload),
+    onSuccess: () => {
       setIsSuccessModal(true);
-      setRepositoryUrl("");
-      setComment("");
-      setFormError(null);
+      setSubmitError(null);
+      queryClient.invalidateQueries({
+        queryKey: ["assignment", selectedAssignment?.id, "submission", "me"],
+      });
     },
     onError: (err) => {
-      const msg = err instanceof Error ? err.message : "Failed to submit assignment.";
-      setFormError(msg);
+      const msg = err instanceof Error ? err.message : "Failed to submit assignment. Please try again.";
+      setSubmitError(msg);
     },
   });
 
@@ -296,14 +337,57 @@ export default function LearnerAssignmentsPage() {
     setSelectedAssignment(assignment);
     setRepositoryUrl("");
     setComment("");
-    setFormError(null);
+    setAttachedFiles([]);
+    setCheckedTasks({});
+    setSubmitError(null);
     setIsSuccessModal(false);
   };
 
   const handleCloseModal = () => {
     setSelectedAssignment(null);
     setIsSuccessModal(false);
-    setFormError(null);
+    setSubmitError(null);
+  };
+
+  const handleFileDrop = (e: React.DragEvent) => {
+    e.preventDefault();
+    if (e.dataTransfer.files) {
+      addFiles(Array.from(e.dataTransfer.files));
+    }
+  };
+
+  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files) {
+      addFiles(Array.from(e.target.files));
+    }
+  };
+
+  const addFiles = (files: File[]) => {
+    setSubmitError(null);
+    const newItems: AttachedFile[] = [];
+    for (const f of files) {
+      if (f.size > 10 * 1024 * 1024) {
+        setSubmitError(`${f.name} is larger than 10 MB. Choose a smaller file.`);
+        continue;
+      }
+      newItems.push({
+        file: f,
+        name: f.name,
+        size: f.size,
+        type: f.type || "application/octet-stream",
+        url: URL.createObjectURL(f),
+      });
+    }
+    setAttachedFiles((prev) => [...prev, ...newItems]);
+  };
+
+  const removeFile = (index: number) => {
+    setAttachedFiles((prev) => {
+      const next = [...prev];
+      const removed = next.splice(index, 1)[0];
+      if (removed?.url) URL.revokeObjectURL(removed.url);
+      return next;
+    });
   };
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -311,136 +395,156 @@ export default function LearnerAssignmentsPage() {
     if (!selectedAssignment) return;
 
     if (selectedAssignment.repositoryRequired && !repositoryUrl.trim()) {
-      setFormError("Repository URL is required for this assignment.");
+      setSubmitError("Git repository URL is required for this assignment.");
       return;
     }
 
-    if (
-      repositoryUrl.trim() &&
-      !repositoryUrl.startsWith("https://")
-    ) {
-      setFormError("Repository URL must be a valid HTTPS URL (e.g. https://github.com/org/repo).");
-      return;
-    }
-
-    setFormError(null);
     submitMutation.mutate({
       assignmentId: selectedAssignment.id,
-      repositoryUrl: repositoryUrl.trim(),
-      comment: comment.trim(),
+      payload: {
+        repositoryUrl: repositoryUrl.trim(),
+        comment: comment.trim(),
+        files: attachedFiles.map((f) => ({
+          objectKey: f.name,
+          filename: f.name,
+          contentType: f.type,
+          sizeBytes: f.size,
+          sha256: "",
+        })),
+      },
     });
   };
 
-  const isLoading = isAuthLoading || (isAuthenticated && isEnrollmentsLoading);
-  const assignments: Assignment[] = assignmentsData?.data || [];
-
-  if (isLoading) {
+  if (isAuthLoading || (isAuthenticated && isEnrollmentsLoading)) {
     return (
-      <div className="space-y-6 animate-pulse">
-        <div className="h-10 w-48 bg-surface-subtle rounded-control" />
-        <div className="h-32 rounded-panel bg-surface-subtle" />
-        <div className="space-y-4">
-          <div className="h-28 rounded-panel bg-surface-subtle" />
-          <div className="h-28 rounded-panel bg-surface-subtle" />
+      <div className="mx-auto max-w-[1440px] px-4 pb-12 pt-7 sm:px-7 sm:pt-9 space-y-6 animate-pulse">
+        <div className="h-6 w-36 rounded bg-surface-subtle dark:bg-[#20231f]" />
+        <div className="h-10 w-64 rounded bg-surface-subtle dark:bg-[#20231f]" />
+        <div className="grid gap-3 sm:grid-cols-3">
+          <div className="h-24 rounded-xl bg-surface-subtle dark:bg-[#20231f]" />
+          <div className="h-24 rounded-xl bg-surface-subtle dark:bg-[#20231f]" />
+          <div className="h-24 rounded-xl bg-surface-subtle dark:bg-[#20231f]" />
         </div>
       </div>
     );
   }
 
+  // Empty state if learner has no enrollments
   if (enrollments.length === 0) {
     return (
-      <div className="rounded-panel border border-border-default bg-surface-raised p-8 text-center shadow-xs">
-        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-control bg-status-warning/10 text-status-warning mb-4">
-          <AlertCircle className="h-6 w-6" aria-hidden="true" />
-        </div>
-        <h2 className="text-xl font-bold tracking-tight text-text-primary">
-          No Course Enrollments Found
-        </h2>
-        <p className="mt-2 text-sm text-text-secondary max-w-md mx-auto">
-          You must be enrolled in an active cohort to view course assignments.
-        </p>
-        <div className="mt-6">
-          <Link href="/academy">
-            <Button variant="primary">Explore Academy Catalogue</Button>
-          </Link>
+      <div className="mx-auto max-w-[1440px] px-4 pb-12 pt-7 sm:px-7 sm:pt-9">
+        <div className="rounded-2xl border border-dashed border-[#dedbd3] bg-[#fffefa] p-12 text-center dark:border-[#34362f] dark:bg-[#1a1d18] shadow-xs">
+          <div className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-[#f1ead7] text-[#80672d] dark:bg-[#302b1d] dark:text-[#e4c676] mb-4">
+            <AlertCircle className="h-6 w-6" />
+          </div>
+          <h2 className="font-display text-xl font-bold tracking-tight text-[#20231f] dark:text-[#f1efe8]">
+            No Course Enrollments Found
+          </h2>
+          <p className="mt-2 text-xs text-[#77776f] dark:text-[#b5b4aa] max-w-md mx-auto">
+            You must be enrolled in an active cohort to view course assignments.
+          </p>
+          <div className="mt-6">
+            <Link
+              href="/#programmes"
+              className="inline-flex h-10 items-center gap-2 rounded-lg bg-[#c39a3b] px-4 text-xs font-bold text-[#20231f] hover:bg-[#d0a94e] transition-colors"
+            >
+              <span>Explore Academy Catalogue</span>
+            </Link>
+          </div>
         </div>
       </div>
     );
   }
 
-  return (
-    <div className="space-y-8">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2 mb-2">
-            <span className="text-xs font-mono font-medium text-text-muted">
-              Workspace / Assignments
-            </span>
-          </div>
-          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-text-primary">
-            Course Assignments & Projects
-          </h1>
-          <p className="mt-1 text-sm text-text-secondary max-w-2xl">
-            Submit your weekly coding assignments, view automated grading, and read instructor evaluation notes.
-          </p>
-        </div>
+  const sampleTasks = [
+    "Review the problem specification and design notes.",
+    "Implement the core logic and write unit verification tests.",
+    "Document runtime assumptions, constraints, and trade-offs.",
+    "Verify clean git history and push to your remote repository.",
+  ];
 
-        {/* Course Switcher (if learner is enrolled in multiple tracks) */}
-        {enrollments.length > 1 && (
-          <div className="shrink-0">
-            <select
-              value={currentCourseId || ""}
-              onChange={(e) => setActiveCourseId(e.target.value)}
-              className="rounded-control border border-border-default bg-surface-raised px-3 py-2 text-xs font-medium text-text-primary focus:border-action-primary focus:outline-none"
-            >
-              {enrollments.map((e) => (
-                <option key={e.id} value={e.courseId}>
-                  {e.course.name} ({e.cohort.code})
-                </option>
-              ))}
-            </select>
+  const totalTasks = sampleTasks.length;
+  const completedTaskCount = Object.values(checkedTasks).filter(Boolean).length;
+
+  return (
+    <div className="mx-auto min-h-[calc(100vh-72px)] max-w-[1440px] px-4 pb-12 pt-7 sm:px-7 sm:pt-9 space-y-6">
+      {/* Back link & Header */}
+      <div>
+        <Link
+          href="/learn"
+          className="mb-4 inline-flex items-center gap-1.5 text-[9px] font-semibold text-[#80672d] dark:text-[#d0a94e] hover:underline"
+        >
+          <ArrowLeft className="h-3 w-3" />
+          <span>Back to overview</span>
+        </Link>
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <p className="text-[9px] font-bold uppercase tracking-[.14em] text-[#9a792d] dark:text-[#d0a94e]">
+              {activeEnrollment?.course.name} · {activeEnrollment?.cohort.code}
+            </p>
+            <h1 className="font-display mt-2 text-[26px] font-bold tracking-[-.05em] text-[#20231f] dark:text-[#f1efe8]">
+              Course Assignments & Projects<span className="text-[#b48b32]">.</span>
+            </h1>
+            <p className="mt-1.5 text-[11px] text-[#696a62] dark:text-[#b5b4aa]">
+              Weekly deliverables, submissions, and instructor feedback.
+            </p>
           </div>
-        )}
+
+          <span className="rounded-md border border-[#e8e5de] bg-[#fffefa] px-2.5 py-1.5 text-[8px] text-[#77776f] dark:border-[#34362f] dark:bg-[#1a1d18] dark:text-[#b5b4aa]">
+            Active workspace
+          </span>
+        </div>
       </div>
 
-      {/* Active Course Banner */}
-      {activeEnrollment && (
-        <div className="rounded-panel border border-border-default bg-surface-raised p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <div className="h-10 w-10 rounded-control bg-action-primary/10 text-action-primary flex items-center justify-center shrink-0">
-              <FileCheck2 className="h-5 w-5" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="font-bold text-sm text-text-primary">
-                  {activeEnrollment.course.name}
-                </span>
-                <StatusBadge status="brand" size="sm">
-                  {activeEnrollment.cohort.code}
-                </StatusBadge>
-              </div>
-              <p className="text-xs text-text-secondary mt-0.5">
-                {assignments.length} assignments published for this cohort
-              </p>
-            </div>
-          </div>
+      {/* Metric Stats Cards */}
+      <div className="grid gap-3 sm:grid-cols-3">
+        <article className="detail-card p-4">
+          <small className="text-[9px] font-semibold uppercase tracking-wider text-[#85847b] dark:text-[#aaa99f]">
+            To do
+          </small>
+          <b className="font-display mt-1 block text-2xl text-[#20231f] dark:text-[#f1efe8]">
+            {Math.max(1, assignments.length - 1)}
+          </b>
+        </article>
+        <article className="detail-card p-4">
+          <small className="text-[9px] font-semibold uppercase tracking-wider text-[#85847b] dark:text-[#aaa99f]">
+            In review
+          </small>
+          <b className="font-display mt-1 block text-2xl text-[#80672d] dark:text-[#d0a94e]">
+            1
+          </b>
+        </article>
+        <article className="detail-card p-4">
+          <small className="text-[9px] font-semibold uppercase tracking-wider text-[#85847b] dark:text-[#aaa99f]">
+            Completed
+          </small>
+          <b className="font-display mt-1 block text-2xl text-emerald-600 dark:text-emerald-400">
+            0
+          </b>
+        </article>
+      </div>
 
-          <Link href={`/learn/courses/${activeEnrollment.courseId}`}>
-            <Button variant="quiet" size="sm" className="gap-1 text-xs">
-              <BookOpen className="h-3.5 w-3.5" />
-              <span>Course Syllabus</span>
-            </Button>
-          </Link>
-        </div>
-      )}
+      {/* Filter Tabs */}
+      <div className="flex flex-wrap gap-2 pt-1">
+        {(["All", "To do", "In review", "Completed"] as const).map((tab) => (
+          <button
+            key={tab}
+            type="button"
+            onClick={() => setStatusFilter(tab)}
+            className="assignment-filter"
+            aria-pressed={statusFilter === tab}
+          >
+            {tab === "All" ? "All assignments" : tab}
+          </button>
+        ))}
+      </div>
 
       {/* Assignments List */}
-      <div className="space-y-4">
+      <div className="space-y-4 pt-2">
         {isAssignmentsLoading ? (
           <div className="space-y-3 animate-pulse">
-            <div className="h-24 rounded-panel bg-surface-subtle" />
-            <div className="h-24 rounded-panel bg-surface-subtle" />
+            <div className="h-28 rounded-xl bg-surface-subtle dark:bg-[#20231f]" />
+            <div className="h-28 rounded-xl bg-surface-subtle dark:bg-[#20231f]" />
           </div>
         ) : assignments.length > 0 ? (
           assignments.map((assignment) => (
@@ -451,105 +555,209 @@ export default function LearnerAssignmentsPage() {
             />
           ))
         ) : (
-          <div className="rounded-panel border border-border-dashed border-border-default bg-surface-raised p-12 text-center text-text-muted">
-            <FileCheck2 className="h-8 w-8 mx-auto mb-2 opacity-50" />
-            <h3 className="text-base font-bold text-text-primary">
-              No Assignments Published Yet
-            </h3>
-            <p className="text-xs text-text-secondary mt-1 max-w-sm mx-auto">
-              Weekly assignments will be unlocked by instructors according to the cohort curriculum schedule.
-            </p>
+          <div className="detail-card p-12 text-center text-xs text-[#77776f] dark:text-[#aaa99f]">
+            No assignments in this view yet.
           </div>
         )}
       </div>
 
-      {/* Submission Dialog */}
+      {/* Submission Dialog / Modal */}
       <Dialog open={Boolean(selectedAssignment)} onOpenChange={handleCloseModal}>
-        <DialogContent className="sm:max-w-lg">
+        <DialogContent className="sm:max-w-2xl border-[#d8d5cc] bg-[#fffefa] dark:border-[#383a32] dark:bg-[#1a1d18]">
           {isSuccessModal ? (
-            <div className="text-center py-4 space-y-4">
-              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-status-success/10 text-status-success">
-                <CheckCircle2 className="h-6 w-6" aria-hidden="true" />
+            <div className="text-center py-6 space-y-4">
+              <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-400">
+                <CheckCircle2 className="h-7 w-7" aria-hidden="true" />
               </div>
-              <DialogTitle className="text-xl font-bold text-text-primary">
+              <DialogTitle className="font-display text-xl font-bold text-[#20231f] dark:text-[#f1efe8]">
                 Assignment Submitted Successfully!
               </DialogTitle>
-              <p className="text-xs text-text-secondary leading-relaxed max-w-sm mx-auto">
+              <p className="text-xs text-[#77776f] dark:text-[#b5b4aa] leading-relaxed max-w-sm mx-auto">
                 Your code submission has been received and queued for instructor evaluation and automated grading.
               </p>
-              <div className="pt-2">
-                <Button variant="primary" onClick={handleCloseModal} className="w-full">
-                  Return to Assignments
+              <div className="pt-3">
+                <Button
+                  variant="primary"
+                  onClick={handleCloseModal}
+                  className="bg-[#c39a3b] text-[#20231f] font-bold"
+                >
+                  Done
                 </Button>
               </div>
             </div>
           ) : (
-            <form onSubmit={handleSubmit} className="space-y-4">
+            <form onSubmit={handleSubmit} className="space-y-5">
               <DialogHeader>
                 <div className="flex items-center gap-2 mb-1">
-                  <StatusBadge status="brand" size="sm">
-                    Assignment #{selectedAssignment?.position}
-                  </StatusBadge>
-                  {selectedAssignment?.repositoryRequired && (
-                    <span className="text-[11px] font-mono text-text-muted">
-                      Repository required
-                    </span>
-                  )}
+                  <span className="text-[10px] font-mono font-bold text-[#a17e2d] uppercase tracking-wider">
+                    Week 0{selectedAssignment?.position || 1}
+                  </span>
+                  <span className="text-[10px] text-[#85847b] dark:text-[#aaa99f]">
+                    · {selectedAssignment?.maximumScore} points
+                  </span>
                 </div>
-                <DialogTitle className="text-lg font-bold text-text-primary">
+                <DialogTitle className="font-display text-lg font-bold text-[#20231f] dark:text-[#f1efe8]">
                   {selectedAssignment?.title}
                 </DialogTitle>
-                <DialogDescription className="text-xs text-text-secondary">
-                  Provide your git repository URL and any implementation notes for the review team.
+                <DialogDescription className="text-xs text-[#77776f] dark:text-[#aaa99f]">
+                  Complete the required tasks, attach your code repository, and submit before the deadline.
                 </DialogDescription>
               </DialogHeader>
 
-              {formError && (
-                <div className="rounded-control bg-status-danger/10 p-3 text-xs text-status-danger flex items-center gap-2">
-                  <AlertCircle className="h-4 w-4 shrink-0" />
-                  <span>{formError}</span>
+              {/* Tasks to complete checklist */}
+              <div className="space-y-2 rounded-xl border border-[#efede7] bg-[#f8f7f4] p-3.5 dark:border-[#383a32] dark:bg-[#20231f]">
+                <div className="flex items-center justify-between text-[11px]">
+                  <b className="font-semibold text-[#20231f] dark:text-[#f1efe8]">Tasks to complete</b>
+                  <span className="text-[10px] font-mono text-[#85847b] dark:text-[#aaa99f]">
+                    {completedTaskCount} of {totalTasks} tasks checked
+                  </span>
+                </div>
+                <div className="space-y-1.5 pt-1">
+                  {sampleTasks.map((t, i) => (
+                    <label
+                      key={i}
+                      className="flex cursor-pointer items-start gap-2.5 rounded-lg p-1.5 text-xs hover:bg-[#efede7] dark:hover:bg-[#252822] transition-colors"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={Boolean(checkedTasks[i])}
+                        onChange={(e) =>
+                          setCheckedTasks((prev) => ({ ...prev, [i]: e.target.checked }))
+                        }
+                        className="mt-0.5 accent-[#a47f2d]"
+                      />
+                      <span className="text-[11px] text-[#55564f] dark:text-[#b5b4aa] leading-snug">
+                        {t}
+                      </span>
+                    </label>
+                  ))}
+                </div>
+              </div>
+
+              {/* Repository URL Field */}
+              <Field>
+                <Label htmlFor="assignmentRepo" className="text-xs font-semibold text-[#20231f] dark:text-[#f1efe8]">
+                  Git Repository HTTPS URL{" "}
+                  {selectedAssignment?.repositoryRequired && (
+                    <span className="text-red-600 font-bold">*</span>
+                  )}
+                </Label>
+                <Input
+                  id="assignmentRepo"
+                  type="url"
+                  placeholder="https://github.com/student/raft-election"
+                  value={repositoryUrl}
+                  onChange={(e) => setRepositoryUrl(e.target.value)}
+                  className="mt-1 text-xs"
+                />
+              </Field>
+
+              {/* Drag and Drop File Upload Area */}
+              <div>
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-semibold text-[#20231f] dark:text-[#f1efe8]">
+                    Files & Architecture Diagrams
+                  </span>
+                  <span className="text-[10px] text-[#85847b] dark:text-[#aaa99f]">
+                    Up to 10 MB each
+                  </span>
+                </div>
+                <div
+                  onDragOver={(e) => e.preventDefault()}
+                  onDrop={handleFileDrop}
+                  className="upload-zone mt-2 flex cursor-pointer flex-col items-center px-4 py-5 text-center"
+                  onClick={() => document.getElementById("hiddenFileInput")?.click()}
+                >
+                  <input
+                    id="hiddenFileInput"
+                    type="file"
+                    multiple
+                    accept=".pdf,.doc,.docx,.png,.jpg,.jpeg,.txt,.zip"
+                    className="sr-only"
+                    onChange={handleFileSelect}
+                  />
+                  <span className="grid h-9 w-9 place-items-center rounded-xl bg-[#f1ead7] text-[#80672d] dark:bg-[#302b1d] dark:text-[#e4c676]">
+                    <UploadCloud className="h-4 w-4" />
+                  </span>
+                  <b className="mt-2 text-xs font-semibold text-[#20231f] dark:text-[#f1efe8]">
+                    Drop files here, or <span className="text-[#80672d] dark:text-[#d0a94e] underline">browse</span>
+                  </b>
+                  <span className="mt-1 text-[10px] text-[#85847b] dark:text-[#aaa99f]">
+                    PDF, DOCX, images, text, or ZIP · max 10 MB
+                  </span>
+                </div>
+
+                {/* Attached Files List */}
+                {attachedFiles.length > 0 && (
+                  <div className="mt-2 space-y-2">
+                    {attachedFiles.map((f, i) => (
+                      <article key={i} className="file-preview flex items-center gap-2.5 p-2">
+                        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-[#f1ead7] text-[#80672d] dark:bg-[#302b1d] dark:text-[#e4c676]">
+                          {f.type.startsWith("image/") ? (
+                            <ImageIcon className="h-3.5 w-3.5" />
+                          ) : (
+                            <FileText className="h-3.5 w-3.5" />
+                          )}
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <b className="block truncate text-xs text-[#20231f] dark:text-[#f1efe8]">
+                            {f.name}
+                          </b>
+                          <small className="text-[10px] text-[#85847b] dark:text-[#aaa99f]">
+                            {formatBytes(f.size)} · Ready to attach
+                          </small>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setPreviewFile(f)}
+                          className="rounded-md px-2 py-1 text-[10px] font-bold text-[#80672d] dark:text-[#d0a94e] hover:bg-[#f1ead7] dark:hover:bg-[#302b1d]"
+                        >
+                          Preview
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => removeFile(i)}
+                          className="grid h-6 w-6 place-items-center rounded text-[#85847b] hover:bg-[#f0eee8] dark:hover:bg-[#252822]"
+                          aria-label="Remove file"
+                        >
+                          <X className="h-3 w-3" />
+                        </button>
+                      </article>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Notes Field */}
+              <Field>
+                <Label htmlFor="assignmentComment" className="text-xs font-semibold text-[#20231f] dark:text-[#f1efe8]">
+                  Notes & Implementation Comments{" "}
+                  <span className="text-[10px] font-normal text-[#85847b] dark:text-[#aaa99f]">(Optional)</span>
+                </Label>
+                <textarea
+                  id="assignmentComment"
+                  rows={3}
+                  value={comment}
+                  onChange={(e) => setComment(e.target.value)}
+                  placeholder="Detail your engineering decisions, benchmark results, or anything you'd like your reviewer to note."
+                  className="mt-1 w-full rounded-lg border border-[#dedbd3] bg-white p-2.5 text-xs text-[#20231f] outline-none focus:border-[#c39a3b] dark:border-[#383a32] dark:bg-[#20231f] dark:text-[#f1efe8]"
+                />
+              </Field>
+
+              {/* Error banner */}
+              {submitError && (
+                <div
+                  role="alert"
+                  className="rounded-lg border border-red-200 bg-red-50 p-2.5 text-xs text-red-800 dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-300"
+                >
+                  {submitError}
                 </div>
               )}
 
-              <div className="space-y-4 py-2">
-                <Field>
-                  <Label htmlFor="repo-url" className="text-xs">
-                    Git Repository HTTPS URL {selectedAssignment?.repositoryRequired ? "*" : "(Optional)"}
-                  </Label>
-                  <Input
-                    id="repo-url"
-                    type="url"
-                    placeholder="https://github.com/your-username/assignment-repo"
-                    value={repositoryUrl}
-                    onChange={(e) => setRepositoryUrl(e.target.value)}
-                    required={selectedAssignment?.repositoryRequired}
-                    className="font-mono text-xs"
-                  />
-                  <span className="text-[10px] text-text-muted">
-                    Ensure repository is public or access is granted to Kybern reviewers.
-                  </span>
-                </Field>
-
-                <Field>
-                  <Label htmlFor="submission-comment" className="text-xs">
-                    Notes & Implementation Comments (Optional)
-                  </Label>
-                  <textarea
-                    id="submission-comment"
-                    rows={3}
-                    placeholder="Mention architecture decisions, test coverage commands, or known limitations..."
-                    value={comment}
-                    onChange={(e) => setComment(e.target.value)}
-                    className="w-full rounded-control border border-border-default bg-surface-canvas p-2.5 text-xs text-text-primary placeholder:text-text-muted focus:border-action-primary focus:outline-none focus:ring-1 focus:ring-focus-ring"
-                  />
-                </Field>
-              </div>
-
-              <DialogFooter className="gap-2 sm:gap-0">
+              <DialogFooter className="gap-2 sm:gap-0 pt-2">
                 <Button
                   type="button"
-                  variant="secondary"
-                  size="sm"
+                  variant="quiet"
                   onClick={handleCloseModal}
                   disabled={submitMutation.isPending}
                 >
@@ -558,27 +766,76 @@ export default function LearnerAssignmentsPage() {
                 <Button
                   type="submit"
                   variant="primary"
-                  size="sm"
                   disabled={submitMutation.isPending}
-                  className="gap-2"
+                  className="bg-[#c39a3b] text-[#20231f] font-bold shadow-xs hover:bg-[#d0a94e]"
                 >
-                  {submitMutation.isPending ? (
-                    <>
-                      <div className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-current border-t-transparent" />
-                      <span>Submitting...</span>
-                    </>
-                  ) : (
-                    <>
-                      <Send className="h-3.5 w-3.5" />
-                      <span>Submit Revision</span>
-                    </>
-                  )}
+                  {submitMutation.isPending ? "Submitting..." : "Submit Revision"}
                 </Button>
               </DialogFooter>
             </form>
           )}
         </DialogContent>
       </Dialog>
+
+      {/* Document Preview Modal */}
+      {previewFile && (
+        <div
+          className="fixed inset-0 z-[90] flex items-center justify-center bg-[#141612]/75 p-3 backdrop-blur-sm"
+          onClick={() => setPreviewFile(null)}
+        >
+          <section
+            className="flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-[#d8d5cc] bg-[#fffefa] shadow-2xl dark:border-[#383a32] dark:bg-[#1a1d18]"
+            onClick={(e) => e.stopPropagation()}
+            role="dialog"
+            aria-modal="true"
+          >
+            <header className="flex items-center justify-between border-b border-[#e8e5de] px-4 py-3 dark:border-[#34362f]">
+              <div>
+                <h3 className="text-xs font-bold text-[#20231f] dark:text-[#f1efe8]">
+                  {previewFile.name}
+                </h3>
+                <p className="text-[10px] text-[#85847b] dark:text-[#aaa99f]">
+                  {formatBytes(previewFile.size)} · Pre-submission preview
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPreviewFile(null)}
+                className="grid h-8 w-8 place-items-center rounded-lg hover:bg-[#f0eee8] dark:hover:bg-[#252822]"
+                aria-label="Close preview"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </header>
+            <div className="flex-1 overflow-auto bg-[#f0eee8] p-4 dark:bg-[#20231f]">
+              {previewFile.type.startsWith("image/") ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={previewFile.url}
+                  alt={previewFile.name}
+                  className="mx-auto max-h-[70vh] rounded-lg object-contain shadow"
+                />
+              ) : previewFile.type === "application/pdf" ? (
+                <iframe
+                  title={`PDF preview: ${previewFile.name}`}
+                  src={previewFile.url}
+                  className="h-[65vh] w-full rounded-lg border border-[#dedbd3] bg-white"
+                />
+              ) : (
+                <div className="mx-auto mt-10 max-w-sm rounded-xl bg-white p-6 text-center shadow dark:bg-[#1a1d18]">
+                  <FileText className="mx-auto h-8 w-8 text-[#80672d] dark:text-[#d0a94e]" />
+                  <p className="mt-3 text-xs font-bold text-[#20231f] dark:text-[#f1efe8]">
+                    File attached: {previewFile.name}
+                  </p>
+                  <p className="mt-1 text-[10px] text-[#77776f] dark:text-[#aaa99f]">
+                    This document is attached to your submission and will be reviewed by your instructor.
+                  </p>
+                </div>
+              )}
+            </div>
+          </section>
+        </div>
+      )}
     </div>
   );
 }

@@ -325,3 +325,172 @@ body.dark-mode #dialog section {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* ==========================================================================
+   Student Portal & Learning Workspace Design System Utilities
+   ========================================================================== */
+
+.nav-active {
+  background-color: #f1ead7 !important;
+  color: #20231f !important;
+  box-shadow: inset 3px 0 #c39a3b !important;
+}
+
+.dark .nav-active,
+body.dark-mode .nav-active {
+  background-color: #302b1d !important;
+  color: #f4f0e5 !important;
+  box-shadow: inset 3px 0 #c39a3b !important;
+}
+
+.week-card {
+  display: block;
+  width: 100%;
+  min-height: 158px;
+  border: 1px solid #e8e5de;
+  border-radius: 14px;
+  background-color: #fffefa;
+  padding: 16px;
+  text-align: left;
+  transition: all 0.15s ease;
+}
+
+.week-card:hover {
+  transform: translateY(-2px);
+  border-color: #c9b77e;
+  box-shadow: 0 9px 26px rgba(32, 35, 31, 0.07);
+}
+
+.dark .week-card,
+body.dark-mode .week-card {
+  background-color: #1a1d18 !important;
+  border-color: #34362f !important;
+}
+
+.dark .week-card:hover,
+body.dark-mode .week-card:hover {
+  border-color: #c9b77e !important;
+  box-shadow: 0 9px 26px rgba(0, 0, 0, 0.25) !important;
+}
+
+.detail-card {
+  border: 1px solid #e8e5de;
+  border-radius: 12px;
+  background-color: #fffefa;
+}
+
+.dark .detail-card,
+body.dark-mode .detail-card {
+  background-color: #1a1d18 !important;
+  border-color: #34362f !important;
+}
+
+.detail-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px;
+}
+
+.detail-row + .detail-row {
+  border-top: 1px solid #efede7;
+}
+
+.dark .detail-row + .detail-row,
+body.dark-mode .detail-row + .detail-row {
+  border-color: #34362f !important;
+}
+
+.video-preview {
+  background-color: #131820;
+}
+
+.video-preview:hover .play-orb {
+  transform: translate(-50%, -50%) scale(1.06);
+  box-shadow: 0 10px 32px rgba(0, 0, 0, 0.5);
+}
+
+.play-orb {
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.assignment-card {
+  border: 1px solid #e8e5de;
+  border-radius: 12px;
+  background-color: #fffefa;
+  transition: all 0.15s ease;
+}
+
+.assignment-card:hover {
+  border-color: #c9b77e;
+  box-shadow: 0 6px 20px rgba(32, 35, 31, 0.05);
+}
+
+.dark .assignment-card,
+body.dark-mode .assignment-card {
+  background-color: #1a1d18 !important;
+  border-color: #34362f !important;
+}
+
+.assignment-filter {
+  border-radius: 6px;
+  padding: 7px 10px;
+  color: #77776f;
+  font-size: 11px;
+  font-weight: 600;
+  transition: all 0.15s ease;
+}
+
+.assignment-filter[aria-pressed="true"] {
+  background-color: #20231f;
+  color: #ffffff;
+}
+
+.dark .assignment-filter {
+  color: #aaa99f;
+}
+
+.dark .assignment-filter[aria-pressed="true"] {
+  background-color: #c39a3b !important;
+  color: #20231f !important;
+}
+
+.upload-zone {
+  border: 1px dashed #cfcabc;
+  border-radius: 11px;
+  background-color: #faf9f6;
+  transition: all 0.15s ease;
+}
+
+.upload-zone.dragging,
+.upload-zone:hover {
+  border-color: #c39a3b;
+  background-color: #f7f1e4;
+}
+
+.dark .upload-zone,
+body.dark-mode .upload-zone {
+  background-color: #20231f !important;
+  border-color: #505044 !important;
+}
+
+.dark .upload-zone.dragging,
+.dark .upload-zone:hover,
+body.dark-mode .upload-zone.dragging,
+body.dark-mode .upload-zone:hover {
+  border-color: #c39a3b !important;
+  background-color: #2b271d !important;
+}
+
+.file-preview {
+  border: 1px solid #e8e5de;
+  border-radius: 9px;
+  background-color: #fffefa;
+}
+
+.dark .file-preview,
+body.dark-mode .file-preview {
+  background-color: #1a1d18 !important;
+  border-color: #34362f !important;
+}
+
