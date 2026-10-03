@@ -12,6 +12,9 @@ export type SessionRefreshSuccess = components["schemas"]["SessionRefreshSuccess
 export type LoginRequest = components["schemas"]["LoginRequest"];
 export type TokenPasswordRequest = components["schemas"]["TokenPasswordRequest"];
 export type EmailRequest = components["schemas"]["EmailRequest"];
+export type AcceptInvitationRequest = components["schemas"]["AcceptInvitationRequest"];
+export type AcceptedInvitationSuccess = components["schemas"]["AcceptedInvitationSuccess"];
+export type AcceptedInvitationData = components["schemas"]["AcceptedInvitationData"];
 
 /**
  * Authenticate with email and password.
@@ -109,4 +112,21 @@ export async function confirmPasswordReset(
     method: "POST",
     body: params,
   });
+}
+
+/**
+ * Accept an instructor invitation token and establish initial credentials.
+ * POST /v1/identity/invitations/accept
+ */
+export async function acceptInvitation(
+  request: AcceptInvitationRequest
+): Promise<AcceptedInvitationData> {
+  const result = await apiClient<AcceptedInvitationSuccess>(
+    "/v1/identity/invitations/accept",
+    {
+      method: "POST",
+      body: request,
+    }
+  );
+  return result.data;
 }

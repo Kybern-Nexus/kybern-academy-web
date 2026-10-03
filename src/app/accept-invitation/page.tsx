@@ -1,0 +1,217 @@
+"use client";
+
+import * as React from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { acceptInvitation } from "@/lib/api/auth";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import {
+  GraduationCap,
+  KeyRound,
+  CheckCircle2,
+  AlertCircle,
+  Eye,
+  EyeOff,
+  ArrowRight,
+} from "lucide-react";
+import { isKybernApiError } from "@/lib/errors";
+
+export default function AcceptInvitationPage() {
+  const router = useRouter();
+  const [token, setToken] = React.useState<string | null>(null);
+  const [newPassword, setNewPassword] = React.useState("");
+  const [confirmPassword, setConfirmPassword] = React.useState("");
+  const [showPassword, setShowPassword] = React.useState(false);
+  const [isLoading, setIsLoading] = React.useState(false);
+  const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
+  const [success, setSuccess] = React.useState(false);
+
+  React.useEffect(() => {
+    // Extract token safely from URL hash fragment to prevent referrer / logging leakage
+    const hash = window.location.hash;
+    if (hash.startsWith("#token=")) {
+      setToken(hash.replace("#token=", ""));
+    } else {
+      // Check query param fallback
+      const searchParams = new URLSearchParams(window.location.search);
+      const queryToken = searchParams.get("token");
+      if (queryToken) {
+        setToken(queryToken);
+      }
+    }
+  }, []);
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setErrorMessage(null);
+
+    if (!token) {
+      setErrorMessage("No invitation token detected. Please check the invitation link.");
+      return;
+    }
+
+    if (newPassword.length < 15) {
+      setErrorMessage("Password must be at least 15 characters long.");
+      return;
+    }
+
+    if (newPassword !== confirmPassword) {
+      setErrorMessage("Passwords do not match.");
+      return;
+    }
+
+    setIsLoading(true);
+
+    try {
+      await acceptInvitation({
+        token,
+        password: newPassword,
+      });
+      setSuccess(true);
+      setTimeout(() => {
+        router.push("/login?redirect=/instructor&accepted=1");
+      }, 2000);
+    } catch (err) {
+      setErrorMessage(
+        isKybernApiError(err)
+          ? err.message
+          : "Failed to accept invitation. The invitation may be expired or already used."
+      );
+    } finally {
+      setIsLoading(false);
+    }
+  }
+
+  return (
+    <div className="flex min-h-[calc(100vh-4rem)] items-center justify-center p-4">
+      <div className="w-full max-w-md space-y-8 rounded-card border border-border-default bg-surface-raised p-8 shadow-sm">
+        {/* Header */}
+        <div className="text-center space-y-2">
+          <div className="inline-flex h-12 w-12 items-center justify-center rounded-control bg-action-primary text-action-primary-foreground font-bold shadow-xs">
+            <GraduationCap className="h-6 w-6" />
+          </div>
+          <h1 className="text-2xl font-bold tracking-tight text-text-primary">
+            Accept Instructor Invitation
+          </h1>
+          <p className="text-sm text-text-muted">
+            Establish your credentials to activate your Kybern Academy instructor workspace.
+          </p>
+        </div>
+
+        {success ? (
+          <div className="space-y-4 text-center">
+            <div className="p-4 rounded-control border border-status-success/30 bg-status-success/10 text-xs text-status-success flex items-center justify-center gap-2">
+              <CheckCircle2 className="h-4 w-4 shrink-0" />
+              <span>Invitation accepted! Redirecting to login...</span>
+            </div>
+            <Link
+              href="/login?redirect=/instructor"
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-action-primary hover:underline"
+            >
+              <span>Click here if not redirected automatically</span>
+              <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
+          </div>
+        ) : !token ? (
+          <div className="space-y-4 text-center">
+            <div
+              role="alert"
+              className="p-4 rounded-control border border-status-danger/30 bg-status-danger/10 text-xs text-status-danger flex items-center justify-center gap-2"
+            >
+              <AlertCircle className="h-4 w-4 shrink-0" />
+              <span>Missing invitation token in URL. Please click the exact link from your email.</span>
+            </div>
+            <Link
+              href="/login"
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-text-muted hover:text-text-primary"
+            >
+              <span>Return to Login</span>
+            </Link>
+          </div>
+        ) : (
+          <form onSubmit={handleSubmit} className="space-y-4">
+            {errorMessage && (
+              <div
+                role="alert"
+                className="flex items-start gap-2.5 p-3 rounded-control border border-status-danger/20 bg-status-danger/10 text-xs text-status-danger"
+              >
+                <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+                <span>{errorMessage}</span>
+              </div>
+            )}
+
+            <div>
+              <label
+                htmlFor="new-password"
+                className="block text-xs font-semibold text-text-muted uppercase tracking-wider mb-1.5"
+              >
+                Create Password (Min 15 Characters) *
+              </label>
+              <div className="relative">
+                <Input
+                  id="new-password"
+                  type={showPassword ? "text" : "password"}
+                  placeholder="Enter a secure 15+ character password"
+                  value={newPassword}
+                  onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+                    setNewPassword(e.target.value)
+                  }
+                  required
+                  minLength={15}
+                  className="pr-10"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(!showPassword)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-text-muted hover:text-text-primary"
+                  tabIndex={-1}
+                >
+                  {showPassword ? (
+                    <EyeOff className="h-4 w-4" />
+                  ) : (
+                    <Eye className="h-4 w-4" />
+                  )}
+                </button>
+              </div>
+              <p className="text-[11px] text-text-muted mt-1">
+                Must be at least 15 characters (Argon2id encrypted).
+              </p>
+            </div>
+
+            <div>
+              <label
+                htmlFor="confirm-password"
+                className="block text-xs font-semibold text-text-muted uppercase tracking-wider mb-1.5"
+              >
+                Confirm Password *
+              </label>
+              <Input
+                id="confirm-password"
+                type={showPassword ? "text" : "password"}
+                placeholder="Repeat password"
+                value={confirmPassword}
+                onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+                  setConfirmPassword(e.target.value)
+                }
+                required
+                minLength={15}
+              />
+            </div>
+
+            <Button
+              type="submit"
+              variant="primary"
+              size="lg"
+              disabled={isLoading}
+              className="w-full gap-2"
+            >
+              <KeyRound className="h-4 w-4" />
+              <span>{isLoading ? "Activating Account..." : "Accept & Activate Workspace"}</span>
+            </Button>
+          </form>
+        )}
+      </div>
+    </div>
+  );
+}
