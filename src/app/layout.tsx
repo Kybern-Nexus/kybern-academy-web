@@ -3,6 +3,8 @@ import { Geist, Geist_Mono } from "next/font/google";
 import Link from "next/link";
 import { ThemeProvider, ThemeScript } from "@/providers/theme-provider";
 import { QueryProvider } from "@/providers/query-provider";
+import { AuthProvider } from "@/providers/auth-provider";
+import { HeaderAuth } from "@/components/layout/header-auth";
 import { ThemeSwitcher } from "@/components/ui/theme-switcher";
 import { Button } from "@/components/ui/button";
 import { GraduationCap, ArrowUpRight } from "lucide-react";
@@ -57,7 +59,8 @@ export default function RootLayout({
 
         <ThemeProvider>
           <QueryProvider>
-            {/* Global Academy Header */}
+            <AuthProvider>
+              {/* Global Academy Header */}
             <header className="sticky top-0 z-40 w-full border-b border-border-default bg-surface-canvas/90 backdrop-blur-md">
               <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
                 <div className="flex items-center gap-8">
@@ -98,11 +101,7 @@ export default function RootLayout({
                 <div className="flex items-center gap-3">
                   <ThemeSwitcher />
                   <div className="h-4 w-px bg-border-default hidden sm:block" aria-hidden="true" />
-                  <Link href="/login" className="hidden sm:inline-flex">
-                    <Button variant="quiet" size="sm">
-                      Sign in
-                    </Button>
-                  </Link>
+                  <HeaderAuth />
                   <Link href="/apply">
                     <Button variant="primary" size="sm">
                       <span>Apply</span>
@@ -151,8 +150,9 @@ export default function RootLayout({
                 </div>
               </div>
             </footer>
-          </QueryProvider>
-        </ThemeProvider>
+              </AuthProvider>
+            </QueryProvider>
+          </ThemeProvider>
       </body>
     </html>
   );

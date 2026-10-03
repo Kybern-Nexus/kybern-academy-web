@@ -1044,6 +1044,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/academy/enrollments/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read the authenticated learner's active, completed, or pending enrollments */
+        get: operations["listMyEnrollments"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/academy/enrollments/{enrollmentID}/billing": {
         parameters: {
             query?: never;
@@ -3793,6 +3810,23 @@ export interface components {
             /** Format: date-time */
             updatedAt: string;
         };
+        LearnerEnrollment: {
+            id: components["schemas"]["UUID"];
+            applicationId: components["schemas"]["UUID"];
+            cohortId: components["schemas"]["UUID"];
+            courseId: components["schemas"]["UUID"];
+            /** @enum {string} */
+            status: "pending" | "active" | "suspended" | "completed" | "cancelled" | "disqualified";
+            paymentLocked: boolean;
+            /** Format: date-time */
+            activatedAt?: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            course: components["schemas"]["Course"];
+            cohort: components["schemas"]["Cohort"];
+        };
         IssueDisciplinaryActionRequest: {
             /** @enum {string} */
             type: "warning" | "probation" | "suspension" | "disqualification";
@@ -4678,6 +4712,11 @@ export interface components {
         };
         ApplicationProgressSuccess: {
             data: components["schemas"]["ApplicationProgress"];
+        };
+        LearnerEnrollmentListSuccess: {
+            data: {
+                enrollments: components["schemas"]["LearnerEnrollment"][];
+            };
         };
         CohortListSuccess: {
             data: components["schemas"]["Cohort"][];
@@ -7431,6 +7470,33 @@ export interface operations {
                 };
                 content?: never;
             };
+            503: components["responses"]["AcademyUnavailable"];
+        };
+    };
+    listMyEnrollments: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["PageLimit"];
+                offset?: components["parameters"]["PageOffset"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description List of learner enrollments enriched with course and cohort metadata. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LearnerEnrollmentListSuccess"];
+                };
+            };
+            401: components["responses"]["AuthenticationRequired"];
+            403: components["responses"]["Forbidden"];
+            429: components["responses"]["RateLimitExceeded"];
             503: components["responses"]["AcademyUnavailable"];
         };
     };

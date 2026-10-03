@@ -99,10 +99,26 @@ export async function apiClient<T>(
     throw error;
   }
 
-  if (response.status === 204) {
+  if (response.status === 204 || response.status === 205) {
     return undefined as unknown as T;
   }
 
-  const json = await response.json();
-  return json as T;
+  if (typeof response.text === "function") {
+    const text = await response.text();
+    if (!text) {
+      return undefined as unknown as T;
+    }
+    try {
+      return JSON.parse(text) as T;
+    } catch {
+      return text as unknown as T;
+    }
+  }
+
+  if (typeof response.json === "function") {
+    const json = await response.json();
+    return json as T;
+  }
+
+  return undefined as unknown as T;
 }
