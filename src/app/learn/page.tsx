@@ -540,26 +540,6 @@ export default function LearnerDashboardPage() {
           </section>
         </div>
       </section>
-
-      {/* Footer */}
-      <footer className="mt-12 flex flex-col gap-2 border-t border-[#e8e5de] pt-5 text-[9px] text-[#96958d] dark:border-[#34362f] dark:text-[#7d7c75] sm:flex-row sm:items-center sm:justify-between">
-        <span>Kybern Academy · Learn with purpose.</span>
-        <span className="flex items-center gap-4">
-          <a
-            href="mailto:academy@kybern.io"
-            className="hover:text-[#505148] dark:hover:text-[#f1efe8] transition-colors"
-          >
-            Support
-          </a>
-          <Link
-            href="/privacy"
-            className="hover:text-[#505148] dark:hover:text-[#f1efe8] transition-colors"
-          >
-            Privacy
-          </Link>
-          <span>Sample data for preview</span>
-        </span>
-      </footer>
     </div>
   );
 }
