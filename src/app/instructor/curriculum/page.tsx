@@ -19,7 +19,6 @@ import {
 } from "@/lib/api/academy";
 import { InstructorNav } from "@/components/instructor/instructor-nav";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import {
   Layers,
   Send,
