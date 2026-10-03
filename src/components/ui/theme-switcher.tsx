@@ -1,8 +1,8 @@
 "use client";
 
 import * as React from "react";
-import { Sun, Moon, Laptop } from "lucide-react";
-import { useTheme, Theme } from "@/providers/theme-provider";
+import { Sun, Moon } from "lucide-react";
+import { useTheme } from "@/providers/theme-provider";
 import { cn } from "@/lib/utils";
 
 interface ThemeSwitcherProps {
@@ -20,59 +20,37 @@ function useMounted() {
   );
 }
 
-export function ThemeSwitcher({ className, size = "sm" }: ThemeSwitcherProps) {
-  const { theme, setTheme } = useTheme();
+export function ThemeSwitcher({ className, size = "md" }: ThemeSwitcherProps) {
+  const { resolvedTheme, setTheme } = useTheme();
   const mounted = useMounted();
 
-  const options: { value: Theme; label: string; icon: React.ReactNode }[] = [
-    {
-      value: "light",
-      label: "Light",
-      icon: <Sun className="h-3.5 w-3.5" aria-hidden="true" />,
-    },
-    {
-      value: "dark",
-      label: "Dark",
-      icon: <Moon className="h-3.5 w-3.5" aria-hidden="true" />,
-    },
-    {
-      value: "system",
-      label: "System",
-      icon: <Laptop className="h-3.5 w-3.5" aria-hidden="true" />,
-    },
-  ];
+  const isDark = mounted ? resolvedTheme === "dark" : false;
+
+  const toggleTheme = () => {
+    setTheme(isDark ? "light" : "dark");
+  };
 
   return (
-    <div
-      role="radiogroup"
-      aria-label="Theme selection"
+    <button
+      type="button"
+      id="themeToggle"
+      aria-label={isDark ? "Switch to light mode" : "Switch to dark mode"}
+      title={isDark ? "Switch to light mode" : "Switch to dark mode"}
+      onClick={toggleTheme}
       className={cn(
-        "inline-flex items-center rounded-control bg-surface-subtle p-0.5 border border-border-default",
+        "grid place-items-center rounded-lg transition duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#b48b32]",
+        size === "sm" ? "h-8 w-8" : "h-9 w-9",
+        isDark
+          ? "border border-[#34362f] bg-[#1d201b] text-[#e4c676] hover:bg-[#262923] hover:text-[#f3d994]"
+          : "border border-[#e9e6df] bg-white/80 text-[#696a62] hover:bg-white hover:text-[#20231f] shadow-2xs",
         className
       )}
     >
-      {options.map((opt) => {
-        const isSelected = mounted ? theme === opt.value : opt.value === "system";
-        return (
-          <button
-            key={opt.value}
-            type="button"
-            role="radio"
-            aria-checked={isSelected}
-            onClick={() => setTheme(opt.value)}
-            className={cn(
-              "inline-flex items-center gap-1.5 rounded-[calc(var(--radius-control)-2px)] font-medium transition-colors focus-visible:ring-2 focus-visible:ring-focus-ring focus:outline-none",
-              size === "sm" ? "px-2.5 py-1 text-xs" : "px-3 py-1.5 text-sm",
-              isSelected
-                ? "bg-surface-raised text-text-primary shadow-xs font-semibold"
-                : "text-text-muted hover:text-text-secondary"
-            )}
-          >
-            {opt.icon}
-            <span>{opt.label}</span>
-          </button>
-        );
-      })}
-    </div>
+      {isDark ? (
+        <Sun className="h-4 w-4" aria-hidden="true" />
+      ) : (
+        <Moon className="h-4 w-4" aria-hidden="true" />
+      )}
+    </button>
   );
 }
