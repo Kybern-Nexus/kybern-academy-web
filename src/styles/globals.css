@@ -1,5 +1,8 @@
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap');
 @import "tailwindcss";
 @import "./tokens.css";
+
+@custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
   --color-surface-canvas: var(--color-surface-canvas);
@@ -26,7 +29,7 @@
   --radius-card: var(--radius-card);
   --radius-panel: var(--radius-panel);
 
-  --font-sans: var(--font-geist-sans), system-ui, -apple-system, sans-serif;
+  --font-sans: 'DM Sans', var(--font-geist-sans), system-ui, -apple-system, sans-serif;
   --font-mono: var(--font-geist-mono), monospace;
 }
 
@@ -42,6 +45,452 @@ body {
 
 /* Accessible focus visible default */
 :focus-visible {
-  outline: 2px solid var(--color-focus-ring);
-  outline-offset: 2px;
+  outline: 3px solid #b58a2a;
+  outline-offset: 3px;
 }
+
+.font-display {
+  font-family: 'Manrope', var(--font-sans);
+}
+
+.grain {
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.12'/%3E%3C/svg%3E");
+}
+
+.line-art {
+  background-image: linear-gradient(rgba(255, 255, 255, 0.055) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.055) 1px, transparent 1px);
+  background-size: 32px 32px;
+}
+
+/* ==========================================================================
+   Dark Mode Surface & Typography Theme Overrides (Warm Organic Kybern Dark)
+   ========================================================================== */
+
+html.dark body,
+body.dark-mode,
+.dark body {
+  background-color: #141612 !important;
+  color: #eeeDE7 !important;
+}
+
+/* Header & Navigation in dark mode */
+.dark header,
+.dark #mobileMenu,
+body.dark-mode header,
+body.dark-mode #mobileMenu {
+  background: rgba(25, 27, 23, 0.96) !important;
+  border-color: #34362f !important;
+}
+
+.dark header a,
+.dark header button,
+body.dark-mode header a,
+body.dark-mode header button {
+  color: #d8d7ce;
+}
+
+.dark header .brand-k,
+body.dark-mode header .brand-k {
+  background: #f3f0e6 !important;
+  color: #242620 !important;
+}
+
+.dark header .text-\[\#8b887f\],
+body.dark-mode header .text-\[\#8b887f\] {
+  color: #aaa99f !important;
+}
+
+/* Panels and surfaces */
+.dark .panel,
+.dark .surface,
+body.dark-mode .panel,
+body.dark-mode .surface {
+  background-color: #1a1d18 !important;
+  border-color: #34362f !important;
+}
+
+/* Modal Dialog on homepage & catalogue (resolves white background issue in dark mode) */
+.dark .bg-\[\#fbfaf7\],
+body.dark-mode .bg-\[\#fbfaf7\],
+.dark div.bg-\[\#fbfaf7\],
+body.dark-mode div.bg-\[\#fbfaf7\] {
+  background-color: #1d201b !important;
+  border-color: #383a32 !important;
+  color: #f1efe8 !important;
+}
+
+/* Review / Warning Banner (resolves white/cream low-opacity text issue in dark mode) */
+.dark .bg-\[\#f6f3e9\],
+body.dark-mode .bg-\[\#f6f3e9\],
+.dark div.bg-\[\#f6f3e9\],
+body.dark-mode div.bg-\[\#f6f3e9\] {
+  background-color: #302b1d !important;
+  border-color: #ab8a3e !important;
+}
+
+.dark .bg-\[\#f6f3e9\] p,
+body.dark-mode .bg-\[\#f6f3e9\] p {
+  color: #f1efe8 !important;
+}
+
+.dark .bg-\[\#f6f3e9\] p.text-text-secondary,
+.dark .bg-\[\#f6f3e9\] .muted,
+body.dark-mode .bg-\[\#f6f3e9\] p.text-text-secondary,
+body.dark-mode .bg-\[\#f6f3e9\] .muted {
+  color: #d5d3c8 !important;
+}
+
+/* Selected state radio cards */
+.dark .selected,
+.dark .bg-\[\#f1ead7\],
+.dark .bg-\[\#f1ead7\]\/60,
+.dark .bg-\[\#f1ead7\]\/50,
+body.dark-mode .selected,
+body.dark-mode .bg-\[\#f1ead7\],
+body.dark-mode .bg-\[\#f1ead7\]\/60,
+body.dark-mode .bg-\[\#f1ead7\]\/50 {
+  background-color: #302b1d !important;
+  border-color: #ab8a3e !important;
+}
+
+/* Icon circular / squircle containers */
+.dark .bg-\[\#f2eee2\],
+body.dark-mode .bg-\[\#f2eee2\] {
+  background-color: #302b1d !important;
+  color: #c39a3b !important;
+}
+
+.dark .bg-\[\#efeadc\],
+body.dark-mode .bg-\[\#efeadc\] {
+  background-color: #2c271d !important;
+  color: #d8bf7e !important;
+}
+
+/* Soft secondary containers */
+.dark .bg-\[\#f0eee8\],
+.dark .bg-\[\#efede7\],
+.dark .bg-\[\#f1eee5\],
+.dark .bg-\[\#f5f2e9\],
+.dark .bg-\[\#f6f5f1\],
+.dark .bg-\[\#f3f1ea\],
+body.dark-mode .bg-\[\#f0eee8\],
+body.dark-mode .bg-\[\#efede7\],
+body.dark-mode .bg-\[\#f1eee5\],
+body.dark-mode .bg-\[\#f5f2e9\],
+body.dark-mode .bg-\[\#f6f5f1\],
+body.dark-mode .bg-\[\#f3f1ea\] {
+  background-color: #252822 !important;
+  border-color: #383a32 !important;
+  color: #e8e4d9 !important;
+}
+
+/* Main section background normalization */
+.dark main section.bg-\[\#f8f7f4\],
+.dark main section.bg-white\/55,
+.dark main section.bg-white\/45,
+body.dark-mode main section.bg-\[\#f8f7f4\],
+body.dark-mode main section.bg-white\/55,
+body.dark-mode main section.bg-white\/45 {
+  background: #141612 !important;
+}
+
+.dark main section.bg-\[\#eae9e2\],
+body.dark-mode main section.bg-\[\#eae9e2\] {
+  background: #20231f !important;
+}
+
+/* Cards & Articles */
+.dark article.bg-white,
+.dark .bg-white:not(header .bg-white),
+.dark details,
+.dark .bg-\[\#f8f7f4\]:not(main section),
+body.dark-mode article.bg-white,
+body.dark-mode .bg-white:not(header .bg-white),
+body.dark-mode details,
+body.dark-mode .bg-\[\#f8f7f4\]:not(main section) {
+  background: #1d201b !important;
+  color: #eeeDE7 !important;
+}
+
+/* Border overrides */
+.dark .border-\[\#e9e6df\],
+.dark .border-\[\#e7e3dc\],
+.dark .border-\[\#e8e5de\],
+.dark .border-\[\#efede7\],
+.dark .border-\[\#dddbd2\],
+.dark .border-\[\#e5e1d9\],
+.dark .border-\[\#dfdcd4\],
+.dark .border-\[\#e5e2db\],
+.dark .border-\[\#e5e2da\],
+body.dark-mode .border-\[\#e9e6df\],
+body.dark-mode .border-\[\#e7e3dc\],
+body.dark-mode .border-\[\#e8e5de\],
+body.dark-mode .border-\[\#efede7\],
+body.dark-mode .border-\[\#dddbd2\],
+body.dark-mode .border-\[\#e5e1d9\],
+body.dark-mode .border-\[\#dfdcd4\],
+body.dark-mode .border-\[\#e5e2db\],
+body.dark-mode .border-\[\#e5e2da\] {
+  border-color: #383a32 !important;
+}
+
+/* Text primary contrast */
+.dark .text-\[\#20231f\],
+.dark .text-\[\#1e211e\],
+body.dark-mode .text-\[\#20231f\],
+body.dark-mode .text-\[\#1e211e\] {
+  color: #f1efe8 !important;
+}
+
+/* Text secondary contrast */
+.dark .text-\[\#696a62\],
+.dark .text-\[\#73736b\],
+.dark .text-\[\#77776f\],
+.dark .text-\[\#74746c\],
+.dark .text-\[\#6c6d65\],
+.dark .text-\[\#85847b\],
+.dark .text-\[\#85847c\],
+.dark .muted,
+body.dark-mode .text-\[\#696a62\],
+body.dark-mode .text-\[\#73736b\],
+body.dark-mode .text-\[\#77776f\],
+body.dark-mode .text-\[\#74746c\],
+body.dark-mode .text-\[\#6c6d65\],
+body.dark-mode .text-\[\#85847b\],
+body.dark-mode .text-\[\#85847c\],
+body.dark-mode .muted {
+  color: #b5b4aa !important;
+}
+
+.dark .text-\[\#282a24\],
+.dark .text-\[\#34362f\],
+.dark .text-\[\#45473f\],
+.dark .text-\[\#44463f\],
+.dark .text-\[\#56584f\],
+.dark .text-\[\#514b3a\],
+.dark .text-\[\#514321\],
+body.dark-mode .text-\[\#282a24\],
+body.dark-mode .text-\[\#34362f\],
+body.dark-mode .text-\[\#45473f\],
+body.dark-mode .text-\[\#44463f\],
+body.dark-mode .text-\[\#56584f\],
+body.dark-mode .text-\[\#514b3a\],
+body.dark-mode .text-\[\#514321\] {
+  color: #e7e4da !important;
+}
+
+/* CTA button preserve dark text on gold */
+.dark .bg-\[\#c39a3b\],
+body.dark-mode .bg-\[\#c39a3b\] {
+  color: #20231f !important;
+}
+
+.dark footer.bg-\[\#20231f\],
+body.dark-mode footer.bg-\[\#20231f\] {
+  background: #0d0f0c !important;
+}
+
+/* Inputs, selects, and textareas */
+.dark input,
+.dark select,
+.dark textarea,
+body.dark-mode input,
+body.dark-mode select,
+body.dark-mode textarea {
+  background: #20231e !important;
+  color: #f2f0e9 !important;
+  border-color: #40433a !important;
+}
+
+.dark .shadow-\[0_3px_0_\#98762c\],
+body.dark-mode .shadow-\[0_3px_0_\#98762c\] {
+  box-shadow: 0 3px 0 #98762c !important;
+}
+
+.dark #dialog section,
+body.dark-mode #dialog section {
+  background: #1d201b !important;
+  color: #eeeDE7 !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* ==========================================================================
+   Student Portal & Learning Workspace Design System Utilities
+   ========================================================================== */
+
+.nav-active {
+  background-color: #f1ead7 !important;
+  color: #20231f !important;
+  box-shadow: inset 3px 0 #c39a3b !important;
+}
+
+.dark .nav-active,
+body.dark-mode .nav-active {
+  background-color: #302b1d !important;
+  color: #f4f0e5 !important;
+  box-shadow: inset 3px 0 #c39a3b !important;
+}
+
+.week-card {
+  display: block;
+  width: 100%;
+  min-height: 158px;
+  border: 1px solid #e8e5de;
+  border-radius: 14px;
+  background-color: #fffefa;
+  padding: 16px;
+  text-align: left;
+  transition: all 0.15s ease;
+}
+
+.week-card:hover {
+  transform: translateY(-2px);
+  border-color: #c9b77e;
+  box-shadow: 0 9px 26px rgba(32, 35, 31, 0.07);
+}
+
+.dark .week-card,
+body.dark-mode .week-card {
+  background-color: #1a1d18 !important;
+  border-color: #34362f !important;
+}
+
+.dark .week-card:hover,
+body.dark-mode .week-card:hover {
+  border-color: #c9b77e !important;
+  box-shadow: 0 9px 26px rgba(0, 0, 0, 0.25) !important;
+}
+
+.detail-card {
+  border: 1px solid #e8e5de;
+  border-radius: 12px;
+  background-color: #fffefa;
+}
+
+.dark .detail-card,
+body.dark-mode .detail-card {
+  background-color: #1a1d18 !important;
+  border-color: #34362f !important;
+}
+
+.detail-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px;
+}
+
+.detail-row + .detail-row {
+  border-top: 1px solid #efede7;
+}
+
+.dark .detail-row + .detail-row,
+body.dark-mode .detail-row + .detail-row {
+  border-color: #34362f !important;
+}
+
+.video-preview {
+  background-color: #131820;
+}
+
+.video-preview:hover .play-orb {
+  transform: translate(-50%, -50%) scale(1.06);
+  box-shadow: 0 10px 32px rgba(0, 0, 0, 0.5);
+}
+
+.play-orb {
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.assignment-card {
+  border: 1px solid #e8e5de;
+  border-radius: 12px;
+  background-color: #fffefa;
+  transition: all 0.15s ease;
+}
+
+.assignment-card:hover {
+  border-color: #c9b77e;
+  box-shadow: 0 6px 20px rgba(32, 35, 31, 0.05);
+}
+
+.dark .assignment-card,
+body.dark-mode .assignment-card {
+  background-color: #1a1d18 !important;
+  border-color: #34362f !important;
+}
+
+.assignment-filter {
+  border-radius: 6px;
+  padding: 7px 10px;
+  color: #77776f;
+  font-size: 11px;
+  font-weight: 600;
+  transition: all 0.15s ease;
+}
+
+.assignment-filter[aria-pressed="true"] {
+  background-color: #20231f;
+  color: #ffffff;
+}
+
+.dark .assignment-filter {
+  color: #aaa99f;
+}
+
+.dark .assignment-filter[aria-pressed="true"] {
+  background-color: #c39a3b !important;
+  color: #20231f !important;
+}
+
+.upload-zone {
+  border: 1px dashed #cfcabc;
+  border-radius: 11px;
+  background-color: #faf9f6;
+  transition: all 0.15s ease;
+}
+
+.upload-zone.dragging,
+.upload-zone:hover {
+  border-color: #c39a3b;
+  background-color: #f7f1e4;
+}
+
+.dark .upload-zone,
+body.dark-mode .upload-zone {
+  background-color: #20231f !important;
+  border-color: #505044 !important;
+}
+
+.dark .upload-zone.dragging,
+.dark .upload-zone:hover,
+body.dark-mode .upload-zone.dragging,
+body.dark-mode .upload-zone:hover {
+  border-color: #c39a3b !important;
+  background-color: #2b271d !important;
+}
+
+.file-preview {
+  border: 1px solid #e8e5de;
+  border-radius: 9px;
+  background-color: #fffefa;
+}
+
+.dark .file-preview,
+body.dark-mode .file-preview {
+  background-color: #1a1d18 !important;
+  border-color: #34362f !important;
+}
+

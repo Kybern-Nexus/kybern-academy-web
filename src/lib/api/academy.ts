@@ -23,6 +23,49 @@ export type CurriculumWeek = components["schemas"]["CurriculumWeek"];
 export type CurriculumMaterial = components["schemas"]["CurriculumMaterial"];
 export type CurriculumContentSuccess =
   components["schemas"]["CurriculumContentSuccess"];
+export type CreateCurriculumRequest =
+  components["schemas"]["CreateCurriculumRequest"];
+export type CurriculumVersion = components["schemas"]["CurriculumVersion"];
+export type CurriculumSuccess = components["schemas"]["CurriculumSuccess"];
+export type ReplaceCurriculumContentRequest =
+  components["schemas"]["ReplaceCurriculumContentRequest"];
+export type CurriculumWeekInput = components["schemas"]["CurriculumWeekInput"];
+export type CurriculumMaterialInput =
+  components["schemas"]["CurriculumMaterialInput"];
+
+export type CreateClassSessionRequest =
+  components["schemas"]["CreateClassSessionRequest"];
+export type RescheduleClassSessionRequest =
+  components["schemas"]["RescheduleClassSessionRequest"];
+export type CancelClassSessionRequest =
+  components["schemas"]["CancelClassSessionRequest"];
+export type PublishSessionRecordingRequest =
+  components["schemas"]["PublishSessionRecordingRequest"];
+export type AttendanceRosterSuccess =
+  components["schemas"]["AttendanceRosterSuccess"];
+export type AttendanceRosterEntry =
+  components["schemas"]["AttendanceRosterEntry"];
+
+export type AssignmentDraftRequest =
+  components["schemas"]["AssignmentDraftRequest"];
+export type AssignmentSubmissionListSuccess =
+  components["schemas"]["AssignmentSubmissionListSuccess"];
+export type AssignmentSubmissionRosterEntry =
+  components["schemas"]["AssignmentSubmissionRosterEntry"];
+export type GradeAssignmentRequest =
+  components["schemas"]["GradeAssignmentRequest"];
+export type AssignmentGradeSuccess =
+  components["schemas"]["AssignmentGradeSuccess"];
+
+export type ReviewLabRequest = components["schemas"]["ReviewLabRequest"];
+export type SelectLabWinnerRequest =
+  components["schemas"]["SelectLabWinnerRequest"];
+export type LabSubmissionListSuccess =
+  components["schemas"]["LabSubmissionListSuccess"];
+export type LabSubmissionRosterEntry =
+  components["schemas"]["LabSubmissionRosterEntry"];
+export type LabReviewSuccess = components["schemas"]["LabReviewSuccess"];
+export type LabWinnerSuccess = components["schemas"]["LabWinnerSuccess"];
 export type ClassSession = components["schemas"]["ClassSession"];
 export type ClassSessionListSuccess =
   components["schemas"]["ClassSessionListSuccess"];
@@ -131,6 +174,9 @@ export async function listOpenCohortCourses(
     method: "GET",
   });
 }
+
+export const listCohorts = listOpenCohorts;
+export const listCohortCourses = listOpenCohortCourses;
 
 /**
  * Request application access via magic link (non-enumerating).
@@ -676,6 +722,269 @@ export async function markAllNotificationsRead(): Promise<NotificationReadAllSuc
     "/v1/academy/notifications/read-all",
     {
       method: "PUT",
+    }
+  );
+}
+
+/**
+ * Initialize a new draft curriculum version for a course.
+ * POST /v1/academy/courses/{courseID}/curricula
+ */
+export async function createCurriculum(
+  courseId: string,
+  data?: CreateCurriculumRequest
+): Promise<CurriculumSuccess> {
+  return apiClient<CurriculumSuccess>(
+    `/v1/academy/courses/${courseId}/curricula`,
+    {
+      method: "POST",
+      body: data || {},
+    }
+  );
+}
+
+/**
+ * Read curriculum content (weeks and materials) by version ID.
+ * GET /v1/academy/curricula/{versionID}/content
+ */
+export async function getCurriculumContent(
+  versionId: string
+): Promise<CurriculumContentSuccess> {
+  return apiClient<CurriculumContentSuccess>(
+    `/v1/academy/curricula/${versionId}/content`,
+    {
+      method: "GET",
+    }
+  );
+}
+
+/**
+ * Replace curriculum content (weeks and learning materials).
+ * PUT /v1/academy/curricula/{versionID}/content
+ */
+export async function replaceCurriculumContent(
+  versionId: string,
+  data: ReplaceCurriculumContentRequest
+): Promise<CurriculumContentSuccess> {
+  return apiClient<CurriculumContentSuccess>(
+    `/v1/academy/curricula/${versionId}/content`,
+    {
+      method: "PUT",
+      body: data,
+    }
+  );
+}
+
+/**
+ * Submit curriculum version for administrative review.
+ * POST /v1/academy/curricula/{versionID}/submit
+ */
+export async function submitCurriculum(
+  versionId: string
+): Promise<CurriculumSuccess> {
+  return apiClient<CurriculumSuccess>(
+    `/v1/academy/curricula/${versionId}/submit`,
+    {
+      method: "POST",
+    }
+  );
+}
+
+/**
+ * Schedule a new class session against a published curriculum week.
+ * POST /v1/academy/courses/{courseID}/sessions
+ */
+export async function createClassSession(
+  courseId: string,
+  data: CreateClassSessionRequest
+): Promise<{ data: ClassSession }> {
+  return apiClient<{ data: ClassSession }>(
+    `/v1/academy/courses/${courseId}/sessions`,
+    {
+      method: "POST",
+      body: data,
+    }
+  );
+}
+
+/**
+ * Reschedule an upcoming class session before it starts.
+ * POST /v1/academy/sessions/{sessionID}/reschedule
+ */
+export async function rescheduleClassSession(
+  sessionId: string,
+  data: RescheduleClassSessionRequest
+): Promise<{ data: ClassSession }> {
+  return apiClient<{ data: ClassSession }>(
+    `/v1/academy/sessions/${sessionId}/reschedule`,
+    {
+      method: "POST",
+      body: data,
+    }
+  );
+}
+
+/**
+ * Cancel an upcoming class session.
+ * POST /v1/academy/sessions/{sessionID}/cancel
+ */
+export async function cancelClassSession(
+  sessionId: string,
+  data: CancelClassSessionRequest
+): Promise<{ data: ClassSession }> {
+  return apiClient<{ data: ClassSession }>(
+    `/v1/academy/sessions/${sessionId}/cancel`,
+    {
+      method: "POST",
+      body: data,
+    }
+  );
+}
+
+/**
+ * Publish an archived or live session recording.
+ * POST /v1/academy/sessions/{sessionID}/recordings
+ */
+export async function publishSessionRecording(
+  sessionId: string,
+  data: PublishSessionRecordingRequest
+): Promise<{ data: SessionRecording }> {
+  return apiClient<{ data: SessionRecording }>(
+    `/v1/academy/sessions/${sessionId}/recordings`,
+    {
+      method: "POST",
+      body: data,
+    }
+  );
+}
+
+/**
+ * Read the live attendance roster for an authorized course manager.
+ * GET /v1/academy/sessions/{sessionID}/attendance
+ */
+export async function listClassSessionAttendance(
+  sessionId: string
+): Promise<AttendanceRosterSuccess> {
+  return apiClient<AttendanceRosterSuccess>(
+    `/v1/academy/sessions/${sessionId}/attendance`,
+    {
+      method: "GET",
+    }
+  );
+}
+
+/**
+ * Create an assignment against an exact curriculum week.
+ * POST /v1/academy/courses/{courseID}/weeks/{weekID}/assignments
+ */
+export async function createAssignment(
+  courseId: string,
+  weekId: string,
+  data: AssignmentDraftRequest
+): Promise<{ data: Assignment }> {
+  return apiClient<{ data: Assignment }>(
+    `/v1/academy/courses/${courseId}/weeks/${weekId}/assignments`,
+    {
+      method: "POST",
+      body: data,
+    }
+  );
+}
+
+/**
+ * Update an unopened assignment before submissions open.
+ * PUT /v1/academy/assignments/{assignmentID}
+ */
+export async function updateAssignment(
+  assignmentId: string,
+  data: AssignmentDraftRequest
+): Promise<{ data: Assignment }> {
+  return apiClient<{ data: Assignment }>(
+    `/v1/academy/assignments/${assignmentId}`,
+    {
+      method: "PUT",
+      body: data,
+    }
+  );
+}
+
+/**
+ * List learner submissions for an assignment.
+ * GET /v1/academy/assignments/{assignmentID}/submissions
+ */
+export async function listAssignmentSubmissions(
+  assignmentId: string
+): Promise<AssignmentSubmissionListSuccess> {
+  return apiClient<AssignmentSubmissionListSuccess>(
+    `/v1/academy/assignments/${assignmentId}/submissions`,
+    {
+      method: "GET",
+    }
+  );
+}
+
+/**
+ * Grade a student assignment submission.
+ * POST /v1/academy/assignment-submissions/{submissionID}/grades
+ */
+export async function gradeAssignmentSubmission(
+  submissionId: string,
+  data: GradeAssignmentRequest
+): Promise<AssignmentGradeSuccess> {
+  return apiClient<AssignmentGradeSuccess>(
+    `/v1/academy/assignment-submissions/${submissionId}/grades`,
+    {
+      method: "POST",
+      body: data,
+    }
+  );
+}
+
+/**
+ * List learner exploit submissions for a Break-It Lab.
+ * GET /v1/academy/labs/{labID}/submissions
+ */
+export async function listLabSubmissions(
+  labId: string
+): Promise<LabSubmissionListSuccess> {
+  return apiClient<LabSubmissionListSuccess>(
+    `/v1/academy/labs/${labId}/submissions`,
+    {
+      method: "GET",
+    }
+  );
+}
+
+/**
+ * Review a learner's submitted lab fix.
+ * POST /v1/academy/lab-submissions/{submissionID}/reviews
+ */
+export async function reviewLabSubmission(
+  submissionId: string,
+  data: ReviewLabRequest
+): Promise<LabReviewSuccess> {
+  return apiClient<LabReviewSuccess>(
+    `/v1/academy/lab-submissions/${submissionId}/reviews`,
+    {
+      method: "POST",
+      body: data,
+    }
+  );
+}
+
+/**
+ * Select the official winning exploit submission for a lab.
+ * POST /v1/academy/lab-submissions/{submissionID}/winner
+ */
+export async function selectLabWinner(
+  submissionId: string,
+  data: SelectLabWinnerRequest
+): Promise<LabWinnerSuccess> {
+  return apiClient<LabWinnerSuccess>(
+    `/v1/academy/lab-submissions/${submissionId}/winner`,
+    {
+      method: "POST",
+      body: data,
     }
   );
 }

@@ -1,36 +1,35 @@
 "use client";
 
-import React, { useState } from "react";
+import React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/use-auth";
 import { listMyEnrollments, type LearnerEnrollment } from "@/lib/api/academy";
-import { Button } from "@/components/ui/button";
-import { StatusBadge } from "@/components/ui/status-badge";
 import {
-  BookOpen,
-  Calendar,
-  Clock,
-  ExternalLink,
-  GraduationCap,
-  Layers,
-  Sparkles,
-  Terminal,
+  BookOpenCheck,
+  ArrowUpRight,
   ArrowRight,
-  CheckCircle,
+  CalendarDays,
+  UsersRound,
+  Presentation,
+  FileCode2,
+  GitPullRequest,
+  Layers2,
+  Clock3,
+  LockKeyhole,
+  MessageCircle,
+  GraduationCap,
 } from "lucide-react";
 
 export default function LearnerDashboardPage() {
   const router = useRouter();
   const { user, isAuthenticated, isLoading: isAuthLoading } = useAuth();
-  const [activeTab, setActiveTab] = useState<"courses" | "schedule" | "labs">("courses");
 
   // Fetch enrollments for the logged in learner
   const {
     data: enrollmentsData,
     isLoading: isEnrollmentsLoading,
-    error: enrollmentsError,
   } = useQuery({
     queryKey: ["enrollments", "me"],
     queryFn: () => listMyEnrollments(),
@@ -47,15 +46,14 @@ export default function LearnerDashboardPage() {
 
   if (isAuthLoading || (isAuthenticated && isEnrollmentsLoading)) {
     return (
-      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-12">
-        <div className="animate-pulse space-y-8">
-          <div className="h-28 rounded-panel bg-surface-subtle" />
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            <div className="h-40 rounded-card bg-surface-subtle" />
-            <div className="h-40 rounded-card bg-surface-subtle" />
-            <div className="h-40 rounded-card bg-surface-subtle" />
+      <div className="mx-auto max-w-[1440px] px-4 pb-12 pt-7 sm:px-7 sm:pt-9">
+        <div className="animate-pulse space-y-6">
+          <div className="h-20 w-1/3 rounded-xl bg-surface-subtle dark:bg-[#20231f]" />
+          <div className="grid gap-4 xl:grid-cols-[minmax(0,1.55fr)_minmax(280px,.8fr)]">
+            <div className="h-64 rounded-2xl bg-surface-subtle dark:bg-[#20231f]" />
+            <div className="h-64 rounded-2xl bg-surface-subtle dark:bg-[#20231f]" />
           </div>
-          <div className="h-64 rounded-panel bg-surface-subtle" />
+          <div className="h-80 rounded-2xl bg-surface-subtle dark:bg-[#20231f]" />
         </div>
       </div>
     );
@@ -66,360 +64,502 @@ export default function LearnerDashboardPage() {
   }
 
   const enrollments: LearnerEnrollment[] = enrollmentsData?.data?.enrollments || [];
-  const activeEnrollments = enrollments.filter(
-    (e) => e.status === "active"
-  );
+  const activeEnrollments = enrollments.filter((e) => e.status === "active");
+  const primaryEnrollment = activeEnrollments[0] || enrollments[0];
+
+  const displayName = user?.email
+    ? user.email.split("@")[0].replace(/[._-]/g, " ")
+    : "Adaeze";
+
+  // Formatted date string
+  const todayFormatted = new Intl.DateTimeFormat("en-US", {
+    weekday: "long",
+    month: "long",
+    day: "numeric",
+    year: "numeric",
+  }).format(new Date());
+
+  // Empty state if learner has no enrollments
+  if (enrollments.length === 0) {
+    return (
+      <div className="mx-auto max-w-[1440px] px-4 pb-12 pt-7 sm:px-7 sm:pt-9">
+        <div className="rounded-2xl border border-dashed border-[#dedbd3] bg-[#fffefa] p-12 text-center dark:border-[#383a32] dark:bg-[#1a1d18]">
+          <div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-[#f1ead7] text-[#80672d] dark:bg-[#302b1d] dark:text-[#e4c676] mb-4">
+            <GraduationCap className="h-7 w-7" />
+          </div>
+          <h2 className="font-display text-xl font-bold text-[#20231f] dark:text-[#f1efe8]">
+            No course enrollments yet
+          </h2>
+          <p className="mt-2 text-xs leading-relaxed text-[#77776f] dark:text-[#b5b4aa] max-w-md mx-auto">
+            You do not have any confirmed course enrollments under this account yet. Explore our open cohorts and submit an application to begin your journey.
+          </p>
+          <div className="mt-6">
+            <Link
+              href="/#programmes"
+              className="inline-flex h-10 items-center gap-2 rounded-lg bg-[#c39a3b] px-4 text-xs font-bold text-[#20231f] hover:bg-[#d0a94e] shadow-xs transition-colors"
+            >
+              <span>Explore Open Cohorts</span>
+              <ArrowRight className="h-4 w-4" />
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  const course = primaryEnrollment.course;
+  const cohort = primaryEnrollment.cohort;
 
   return (
-    <div className="min-h-screen bg-surface-canvas py-8 sm:py-12">
-      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 space-y-8">
-        {/* Welcome Header */}
-        <div className="relative overflow-hidden rounded-panel border border-border-default bg-surface-raised p-6 sm:p-8 shadow-xs">
-          <div className="absolute right-0 top-0 -mr-16 -mt-16 h-64 w-64 rounded-full bg-action-primary/10 blur-3xl pointer-events-none" />
-          
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 relative z-10">
-            <div>
-              <div className="flex items-center gap-2 mb-2">
-                <StatusBadge status="brand" size="sm">
-                  <Sparkles className="h-3 w-3 mr-1" aria-hidden="true" />
-                  Learner Portal
-                </StatusBadge>
-                {activeEnrollments.length > 0 && (
-                  <StatusBadge status="success" size="sm">
-                    Enrolled Student
-                  </StatusBadge>
-                )}
-              </div>
-              <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-text-primary">
-                Welcome back, {user?.email ? user.email.split("@")[0] : "Learner"}
-              </h1>
-              <p className="mt-1.5 text-sm text-text-secondary max-w-2xl">
-                Track your active cohort progress, access lab runtime environments, and participate in peer code reviews.
-              </p>
-            </div>
-
-            <div className="flex items-center gap-3">
-              <Link href="/curriculum">
-                <Button variant="secondary" size="sm" className="gap-1.5">
-                  <BookOpen className="h-4 w-4" aria-hidden="true" />
-                  <span>Syllabus</span>
-                </Button>
-              </Link>
-              <Link href="/academy">
-                <Button variant="quiet" size="sm" className="gap-1.5">
-                  <ExternalLink className="h-4 w-4" aria-hidden="true" />
-                  <span>Catalogue</span>
-                </Button>
-              </Link>
-            </div>
-          </div>
+    <div className="mx-auto max-w-[1440px] px-4 pb-12 pt-7 sm:px-7 sm:pt-9">
+      {/* Welcome & Top Action Bar */}
+      <section className="flex flex-col justify-between gap-5 sm:flex-row sm:items-end">
+        <div>
+          <p className="mb-2 flex items-center gap-2 text-[10px] font-medium text-[#77776f] dark:text-[#aaa99f]">
+            <span className="h-1.5 w-1.5 rounded-full bg-emerald-600 animate-pulse" />
+            {todayFormatted} <span className="text-[#c7c2b6] dark:text-[#52554a]">·</span> Active workspace
+          </p>
+          <h1 className="font-display text-[27px] font-bold tracking-[-.05em] text-[#20231f] dark:text-[#f1efe8] sm:text-[32px]">
+            Good morning, {displayName}
+            <span className="text-[#b48b32]">.</span>
+          </h1>
+          <p className="mt-1.5 max-w-2xl text-[12px] leading-5 text-[#696a62] dark:text-[#b5b4aa] sm:text-[13px]">
+            Your learning space is ready. Pick up your course, check what’s coming up, or jump into the cohort conversation.
+          </p>
         </div>
 
-        {/* Quick Stats Overview */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <div className="rounded-card border border-border-default bg-surface-raised p-5 shadow-xs">
-            <div className="flex items-center justify-between">
-              <p className="text-xs font-semibold text-text-muted uppercase tracking-wider">
-                Active Courses
-              </p>
-              <GraduationCap className="h-5 w-5 text-action-primary" aria-hidden="true" />
-            </div>
-            <p className="mt-2 text-3xl font-extrabold text-text-primary">
-              {activeEnrollments.length}
-            </p>
-            <p className="mt-1 text-xs text-text-secondary">
-              {activeEnrollments.length === 1 ? "1 active track in session" : `${activeEnrollments.length} active tracks in session`}
-            </p>
-          </div>
-
-          <div className="rounded-card border border-border-default bg-surface-raised p-5 shadow-xs">
-            <div className="flex items-center justify-between">
-              <p className="text-xs font-semibold text-text-muted uppercase tracking-wider">
-                Total Enrollments
-              </p>
-              <Layers className="h-5 w-5 text-text-muted" aria-hidden="true" />
-            </div>
-            <p className="mt-2 text-3xl font-extrabold text-text-primary">
-              {enrollments.length}
-            </p>
-            <p className="mt-1 text-xs text-text-secondary">
-              Lifetime admissions
-            </p>
-          </div>
-
-          <div className="rounded-card border border-border-default bg-surface-raised p-5 shadow-xs">
-            <div className="flex items-center justify-between">
-              <p className="text-xs font-semibold text-text-muted uppercase tracking-wider">
-                Cadence
-              </p>
-              <Calendar className="h-5 w-5 text-text-muted" aria-hidden="true" />
-            </div>
-            <p className="mt-2 text-3xl font-extrabold text-text-primary">
-              Cohort 2026
-            </p>
-            <p className="mt-1 text-xs text-text-secondary">
-              Weekly lab evaluations
-            </p>
-          </div>
+        <div className="flex flex-wrap gap-2">
+          <Link
+            href={`/learn/courses/${primaryEnrollment.courseId}`}
+            className="inline-flex h-10 items-center gap-2 rounded-lg bg-[#c39a3b] px-4 text-[10px] font-bold text-[#20231f] shadow-[0_2px_0_#98762c] hover:-translate-y-0.5 hover:bg-[#d0a94e] active:translate-y-0 transition-all"
+          >
+            <BookOpenCheck className="h-3.5 w-3.5" />
+            <span>Continue learning</span>
+          </Link>
+          <Link
+            href={`/learn/courses/${primaryEnrollment.courseId}`}
+            className="hidden h-10 items-center gap-1.5 rounded-lg border border-[#dedbd3] bg-[#fffefa] px-3.5 text-[10px] font-semibold text-[#505148] hover:bg-white dark:border-[#34362f] dark:bg-[#1a1d18] dark:text-[#d5d3c8] dark:hover:bg-[#20231f] md:inline-flex transition-colors"
+          >
+            <span>View syllabus</span>
+            <ArrowUpRight className="h-3 w-3" />
+          </Link>
+          <Link
+            href="/learn/assignments"
+            className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-[#dedbd3] bg-[#fffefa] px-3.5 text-[10px] font-semibold text-[#505148] hover:border-[#c9b77e] hover:bg-white dark:border-[#34362f] dark:bg-[#1a1d18] dark:text-[#d5d3c8] dark:hover:bg-[#20231f] transition-colors"
+          >
+            <span>Assignments</span>
+            <ArrowUpRight className="h-3 w-3" />
+          </Link>
         </div>
+      </section>
 
-        {/* Navigation Tabs */}
-        <div className="border-b border-border-default">
-          <nav className="flex space-x-6" aria-label="Dashboard Tabs">
-            <button
-              onClick={() => setActiveTab("courses")}
-              className={`pb-3 text-sm font-semibold border-b-2 transition-colors flex items-center gap-2 ${
-                activeTab === "courses"
-                  ? "border-action-primary text-action-primary"
-                  : "border-transparent text-text-secondary hover:text-text-primary"
-              }`}
-            >
-              <GraduationCap className="h-4 w-4" />
-              <span>My Enrolled Courses</span>
-              <span className="ml-1 rounded-full bg-surface-subtle px-2 py-0.5 text-xs text-text-secondary">
-                {enrollments.length}
+      {/* Row 1: Hero Current Course Card + Next in Cohort Card */}
+      <section className="mt-7 grid gap-4 xl:grid-cols-[minmax(0,1.55fr)_minmax(280px,.8fr)]">
+        {/* Hero Course Card */}
+        <article className="relative isolate overflow-hidden rounded-2xl bg-[#222620] p-6 text-white shadow-[0_18px_48px_-32px_rgba(32,35,31,.6)] sm:p-8">
+          <div className="absolute -right-14 -top-28 -z-10 h-64 w-64 rounded-full border border-white/[.08]" />
+          <div className="absolute -right-2 -top-16 -z-10 h-48 w-48 rounded-full border border-white/[.08]" />
+          <div className="absolute -bottom-24 right-14 -z-10 h-48 w-48 rounded-full bg-[#c39a3b]/15 blur-3xl pointer-events-none" />
+
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="rounded-md border border-white/10 bg-white/[.07] px-2 py-1 text-[8px] font-bold uppercase tracking-[.13em] text-[#e4c676]">
+              Active Enrollment
+            </span>
+            <span className="text-[9px] text-white/55">
+              {cohort.name}
+            </span>
+            <span className="rounded bg-white/15 px-1.5 py-0.5 text-[8px] font-mono text-white/90">
+              {course.code}
+            </span>
+          </div>
+
+          <p className="mt-6 text-[10px] font-medium text-white/45">
+            Your current course
+          </p>
+          <h2 className="font-display mt-1.5 text-[22px] font-bold tracking-[-.04em] sm:text-[27px] text-white">
+            {course.name}
+          </h2>
+          <p className="mt-2 max-w-xl text-[10px] leading-5 text-white/60">
+            {course.description ||
+              "Build, verify, and operate real software under production constraints. Your coursework, sessions, and cohort tools live here."}
+          </p>
+
+          <div className="mt-6 flex flex-wrap items-center justify-between gap-4 border-t border-white/10 pt-5">
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-[9px] text-white/55">
+              <span className="flex items-center gap-1.5">
+                <CalendarDays className="h-3.5 w-3.5 text-[#d1b461]" />
+                <span>12-week course path</span>
               </span>
-            </button>
-            <button
-              onClick={() => setActiveTab("schedule")}
-              className={`pb-3 text-sm font-semibold border-b-2 transition-colors flex items-center gap-2 ${
-                activeTab === "schedule"
-                  ? "border-action-primary text-action-primary"
-                  : "border-transparent text-text-secondary hover:text-text-primary"
-              }`}
+              <span className="flex items-center gap-1.5">
+                <UsersRound className="h-3.5 w-3.5 text-[#d1b461]" />
+                <span>Lead-instructor cohort</span>
+              </span>
+            </div>
+            <Link
+              href={`/learn/courses/${primaryEnrollment.courseId}`}
+              className="inline-flex h-9 items-center gap-2 rounded-lg bg-[#c39a3b] px-3.5 text-[10px] font-bold text-[#20231f] hover:bg-[#d0a94e] transition-colors"
             >
-              <Calendar className="h-4 w-4" />
-              <span>Weekly Schedule</span>
-            </button>
-            <button
-              onClick={() => setActiveTab("labs")}
-              className={`pb-3 text-sm font-semibold border-b-2 transition-colors flex items-center gap-2 ${
-                activeTab === "labs"
-                  ? "border-action-primary text-action-primary"
-                  : "border-transparent text-text-secondary hover:text-text-primary"
-              }`}
-            >
-              <Terminal className="h-4 w-4" />
-              <span>Lab Environments</span>
-            </button>
-          </nav>
-        </div>
+              <span>Open course workspace</span>
+              <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
+          </div>
+        </article>
 
-        {/* Tab 1: Enrolled Courses */}
-        {activeTab === "courses" && (
-          <div className="space-y-6">
-            {enrollmentsError && (
-              <div
-                role="alert"
-                className="rounded-control border border-status-danger/30 bg-status-danger/10 p-4 text-sm text-status-danger"
-              >
-                Failed to load enrollments. Please refresh or try again later.
-              </div>
-            )}
+        {/* Next in Your Cohort Card */}
+        <article className="surface rounded-2xl border border-[#e8e5de] bg-[#fffefa] p-5 shadow-[0_1px_2px_rgba(32,35,31,.04)] dark:border-[#34362f] dark:bg-[#1a1d18]">
+          <div className="flex items-start justify-between">
+            <div>
+              <p className="text-[9px] font-bold uppercase tracking-[.13em] text-[#85847b] dark:text-[#aaa99f]">
+                Next in your cohort
+              </p>
+              <h2 className="font-display mt-2 text-[16px] font-bold tracking-tight text-[#20231f] dark:text-[#f1efe8]">
+                Architecture lecture
+              </h2>
+            </div>
+            <span className="grid h-9 w-9 place-items-center rounded-xl bg-[#f1ead7] text-[#8d712c] dark:bg-[#302b1d] dark:text-[#e4c676]">
+              <Presentation className="h-4 w-4" />
+            </span>
+          </div>
 
-            {enrollments.length === 0 ? (
-              <div className="rounded-panel border border-dashed border-border-default bg-surface-raised p-12 text-center">
-                <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-control bg-surface-subtle text-text-muted mb-4">
-                  <GraduationCap className="h-7 w-7" aria-hidden="true" />
-                </div>
-                <h3 className="text-lg font-bold text-text-primary">No course enrollments yet</h3>
-                <p className="mt-2 text-sm text-text-secondary max-w-md mx-auto">
-                  You do not have any confirmed course enrollments under this account yet. Explore our open cohorts and submit an application to begin.
+          <p className="mt-2 text-[10px] leading-4 text-[#77776f] dark:text-[#aaa99f]">
+            System walkthrough · Distributed state & concurrency
+          </p>
+
+          <div className="mt-4 flex items-center gap-3 rounded-xl bg-[#f0eee8] p-3 dark:bg-[#252822]">
+            <div className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-[#fffefa] text-center dark:bg-[#1a1d18]">
+              <span className="block text-[7px] font-bold uppercase tracking-wider text-[#8b887f] dark:text-[#aaa99f]">
+                Wed
+              </span>
+              <b className="font-display text-[15px] leading-4 text-[#20231f] dark:text-[#f1efe8]">
+                07
+              </b>
+            </div>
+            <div>
+              <p className="text-[10px] font-semibold text-[#20231f] dark:text-[#f1efe8]">
+                Wednesday, October 7 · 18:00–20:00 UTC
+              </p>
+              <p className="mt-0.5 text-[8px] text-[#85847b] dark:text-[#aaa99f]">
+                Cohort 09 live session
+              </p>
+            </div>
+          </div>
+
+          <Link
+            href={`/learn/courses/${primaryEnrollment.courseId}`}
+            className="mt-4 inline-flex items-center gap-1 text-[9px] font-bold text-[#80672d] dark:text-[#d0a94e] hover:underline"
+          >
+            <span>View course schedule</span>
+            <ArrowUpRight className="h-3 w-3" />
+          </Link>
+        </article>
+      </section>
+
+      {/* Row 2: Checkpoints & Curriculum Workspace vs Labs & Discussions */}
+      <section className="mt-8 grid gap-7 xl:grid-cols-[minmax(0,1.55fr)_minmax(290px,.8fr)]">
+        {/* Left Column */}
+        <div className="space-y-7">
+          {/* Your Work / Assignments */}
+          <section id="assignments">
+            <div className="mb-3 flex items-end justify-between">
+              <div>
+                <h2 className="font-display text-[16px] font-bold tracking-[-.03em] text-[#20231f] dark:text-[#f1efe8]">
+                  Your work
+                </h2>
+                <p className="mt-0.5 text-[10px] text-[#77776f] dark:text-[#aaa99f]">
+                  Keep an eye on these upcoming checkpoints
                 </p>
-                <div className="mt-6">
-                  <Link href="/academy">
-                    <Button variant="primary" className="gap-2">
-                      <span>Explore Open Cohorts</span>
-                      <ArrowRight className="h-4 w-4" />
-                    </Button>
+              </div>
+              <Link
+                href="/learn/assignments"
+                className="rounded-md px-2 py-1 text-[9px] font-bold text-[#80672d] hover:bg-[#f0eee8] dark:text-[#d0a94e] dark:hover:bg-[#252822] transition-colors"
+              >
+                All assignments →
+              </Link>
+            </div>
+
+            <div className="overflow-hidden rounded-xl border border-[#e8e5de] bg-[#fffefa] dark:border-[#34362f] dark:bg-[#1a1d18]">
+              {/* Checkpoint 1 */}
+              <div className="flex items-center gap-3 border-b border-[#efede7] p-4 transition hover:bg-[#fbfaf7] dark:border-[#34362f] dark:hover:bg-[#20231f]">
+                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-[#f1ead7] text-[#876d2b] dark:bg-[#302b1d] dark:text-[#e4c676]">
+                  <FileCode2 className="h-4 w-4" />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h3 className="text-[10px] font-bold text-[#20231f] dark:text-[#f1efe8]">
+                      Resilient service deployment
+                    </h3>
+                    <span className="rounded-md bg-[#f7efdd] px-1.5 py-0.5 text-[8px] font-semibold text-[#80672d] dark:bg-[#38311f] dark:text-[#e4c676]">
+                      Due tomorrow
+                    </span>
+                  </div>
+                  <p className="mt-0.5 text-[9px] text-[#85847b] dark:text-[#aaa99f]">
+                    Kubernetes workloads · Lab 04
+                  </p>
+                </div>
+                <Link
+                  href="/learn/assignments"
+                  className="grid h-8 w-8 place-items-center rounded-lg text-[#85847b] hover:bg-[#f0eee8] dark:text-[#aaa99f] dark:hover:bg-[#252822] transition-colors"
+                  aria-label="Open resilient service deployment"
+                >
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </Link>
+              </div>
+
+              {/* Checkpoint 2 */}
+              <div className="flex items-center gap-3 p-4 transition hover:bg-[#fbfaf7] dark:hover:bg-[#20231f]">
+                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-[#e8ece7] text-[#59725d] dark:bg-[#232f25] dark:text-[#7bb581]">
+                  <GitPullRequest className="h-4 w-4" />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h3 className="text-[10px] font-bold text-[#20231f] dark:text-[#f1efe8]">
+                      Concurrency review: retry-safe workers
+                    </h3>
+                    <span className="rounded-md bg-[#f0eee8] px-1.5 py-0.5 text-[8px] font-semibold text-[#696a62] dark:bg-[#252822] dark:text-[#b5b4aa]">
+                      Due Oct 12
+                    </span>
+                  </div>
+                  <p className="mt-0.5 text-[9px] text-[#85847b] dark:text-[#aaa99f]">
+                    Distributed systems · Peer review
+                  </p>
+                </div>
+                <Link
+                  href="/learn/assignments"
+                  className="grid h-8 w-8 place-items-center rounded-lg text-[#85847b] hover:bg-[#f0eee8] dark:text-[#aaa99f] dark:hover:bg-[#252822] transition-colors"
+                  aria-label="Open concurrency review"
+                >
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </Link>
+              </div>
+            </div>
+          </section>
+
+          {/* Course Workspace Curriculum Banner */}
+          <section id="courses">
+            <div className="mb-3 flex items-end justify-between">
+              <div>
+                <h2 className="font-display text-[16px] font-bold tracking-[-.03em] text-[#20231f] dark:text-[#f1efe8]">
+                  Course workspace
+                </h2>
+                <p className="mt-0.5 text-[10px] text-[#77776f] dark:text-[#aaa99f]">
+                  Curriculum, sessions, and learning materials
+                </p>
+              </div>
+              <Link
+                href="/learn/courses"
+                className="rounded-md px-2 py-1 text-[9px] font-bold text-[#80672d] hover:bg-[#f0eee8] dark:text-[#d0a94e] dark:hover:bg-[#252822] transition-colors"
+              >
+                View all weeks →
+              </Link>
+            </div>
+
+            <article className="grid gap-0 overflow-hidden rounded-xl border border-[#e8e5de] bg-[#fffefa] md:grid-cols-[.95fr_1.05fr] dark:border-[#34362f] dark:bg-[#1a1d18]">
+              {/* Visual Side */}
+              <div className="relative min-h-[180px] overflow-hidden bg-[#e8e5da] p-5 dark:bg-[#242721]">
+                <div className="absolute -right-8 -top-16 h-48 w-48 rounded-full border border-[#b9b2a1] dark:border-white/10" />
+                <div className="absolute right-5 top-4 h-36 w-36 rounded-full border border-[#b9b2a1] dark:border-white/10" />
+                <div className="absolute bottom-5 left-5 rounded-lg border border-[#cec6b5] bg-[#f8f7f2] p-3 shadow-xs dark:border-[#383a32] dark:bg-[#1d201b]">
+                  <span className="text-[7px] font-bold uppercase tracking-wider text-[#938668] dark:text-[#d0a94e]">
+                    Current curriculum
+                  </span>
+                  <p className="font-display mt-1 text-[12px] font-bold text-[#20231f] dark:text-[#f1efe8]">
+                    Production systems
+                  </p>
+                  <p className="mt-0.5 text-[8px] text-[#77776f] dark:text-[#aaa99f]">
+                    Distributed state · Kubernetes · Reliability
+                  </p>
+                </div>
+                <span className="absolute right-6 top-1/2 grid h-10 w-10 -translate-y-1/2 place-items-center rounded-full bg-[#c39a3b] text-[#20231f] shadow-lg">
+                  <Layers2 className="h-4 w-4" />
+                </span>
+              </div>
+
+              {/* Text Side */}
+              <div className="flex flex-col justify-center p-5">
+                <span className="text-[8px] font-bold uppercase tracking-[.13em] text-[#9a792d] dark:text-[#d0a94e]">
+                  Curriculum Track
+                </span>
+                <h3 className="font-display mt-2 text-[14px] font-bold text-[#20231f] dark:text-[#f1efe8]">
+                  Build with real constraints.
+                </h3>
+                <p className="mt-2 text-[9px] leading-5 text-[#77776f] dark:text-[#aaa99f]">
+                  Follow the published curriculum, join live walkthroughs, and use instructor-reviewed labs to test your understanding.
+                </p>
+                <div className="mt-4 flex flex-wrap gap-2">
+                  <Link
+                    href={`/learn/courses/${primaryEnrollment.courseId}`}
+                    className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[#dedbd3] px-3 text-[9px] font-semibold text-[#20231f] hover:bg-[#f8f7f4] dark:border-[#383a32] dark:text-[#f1efe8] dark:hover:bg-[#252822] transition-colors"
+                  >
+                    <span>View syllabus</span>
+                    <ArrowUpRight className="h-3 w-3" />
+                  </Link>
+                  <Link
+                    href="/learn/labs"
+                    className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#20231f] px-3 text-[9px] font-semibold text-white hover:bg-[#383b34] dark:bg-[#34362f] dark:hover:bg-[#43463d] transition-colors"
+                  >
+                    <span>Open current lab</span>
+                    <ArrowRight className="h-3 w-3" />
                   </Link>
                 </div>
               </div>
-            ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                {enrollments.map((item) => {
-                  const { course, cohort } = item;
-                  const isActive = item.status === "active";
-                  const startsDate = cohort.startsAt
-                    ? new Date(cohort.startsAt).toLocaleDateString(undefined, {
-                        month: "short",
-                        day: "numeric",
-                        year: "numeric",
-                      })
-                    : "Scheduled";
+            </article>
+          </section>
+        </div>
 
-                  return (
-                    <div
-                      key={item.id}
-                      className="flex flex-col justify-between rounded-panel border border-border-default bg-surface-raised p-6 shadow-xs hover:border-action-primary/40 transition-colors"
-                    >
-                      <div>
-                        {/* Course Card Top Badges */}
-                        <div className="flex items-center justify-between gap-2 mb-3">
-                          <StatusBadge
-                            status={isActive ? "success" : "neutral"}
-                            size="sm"
-                          >
-                            {isActive ? "Active Enrollment" : item.status}
-                          </StatusBadge>
-                          <span className="text-xs font-mono font-medium text-text-muted bg-surface-subtle px-2 py-0.5 rounded">
-                            {course.code}
-                          </span>
-                        </div>
-
-                        {/* Title & Description */}
-                        <h2 className="text-xl font-bold tracking-tight text-text-primary">
-                          {course.name}
-                        </h2>
-                        <p className="mt-2 text-sm text-text-secondary line-clamp-3 leading-relaxed">
-                          {course.description ||
-                            "Intensive software engineering curriculum focusing on production-grade systems, automated testing, and verification."}
-                        </p>
-
-                        {/* Metadata Box */}
-                        <div className="mt-5 grid grid-cols-2 gap-3 rounded-control border border-border-default bg-surface-subtle p-3.5 text-xs">
-                          <div>
-                            <span className="text-text-muted block">Cohort</span>
-                            <span className="font-semibold text-text-primary mt-0.5 block">
-                              {cohort.name}
-                            </span>
-                          </div>
-                          <div>
-                            <span className="text-text-muted block">Starts</span>
-                            <span className="font-semibold text-text-primary mt-0.5 block flex items-center gap-1">
-                              <Calendar className="h-3.5 w-3.5 text-action-primary" />
-                              {startsDate}
-                            </span>
-                          </div>
-                          <div>
-                            <span className="text-text-muted block">Format</span>
-                            <span className="font-semibold text-text-primary mt-0.5 block">
-                              Live &amp; Capstone
-                            </span>
-                          </div>
-                          <div>
-                            <span className="text-text-muted block">Track</span>
-                            <span className="font-semibold text-text-primary mt-0.5 block flex items-center gap-1">
-                              <Clock className="h-3.5 w-3.5 text-text-muted" />
-                              Full Capstone
-                            </span>
-                          </div>
-                        </div>
-                      </div>
-
-                      {/* Card Actions */}
-                      <div className="mt-6 pt-4 border-t border-border-default flex items-center justify-between gap-3">
-                        <Link href="/curriculum" className="text-xs text-action-primary font-semibold hover:underline">
-                          View Track Syllabus &rarr;
-                        </Link>
-                        <Button
-                          variant={isActive ? "primary" : "secondary"}
-                          size="sm"
-                          className="gap-1.5"
-                          onClick={() => alert(`Entering ${course.name} workspace environment...`)}
-                        >
-                          <Terminal className="h-3.5 w-3.5" aria-hidden="true" />
-                          <span>Enter Classroom</span>
-                        </Button>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* Tab 2: Weekly Schedule */}
-        {activeTab === "schedule" && (
-          <div className="rounded-panel border border-border-default bg-surface-raised p-6 shadow-xs space-y-6">
-            <div>
-              <h2 className="text-xl font-bold text-text-primary">Cohort Weekly Cadence</h2>
-              <p className="mt-1 text-sm text-text-secondary">
-                Weekly schedule of live lectures, office hours, and asynchronous lab reviews.
-              </p>
-            </div>
-
-            <div className="space-y-4">
-              <div className="flex items-start gap-4 p-4 rounded-control border border-border-default bg-surface-subtle">
-                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-control bg-action-primary text-action-primary-foreground font-bold text-sm">
-                  M
-                </div>
-                <div>
-                  <h4 className="font-semibold text-text-primary text-sm">
-                    Architecture Lecture &amp; System Walkthrough
-                  </h4>
-                  <p className="text-xs text-text-secondary mt-1">
-                    Mondays • 18:00 - 20:00 UTC • Distributed State &amp; Concurrency
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex items-start gap-4 p-4 rounded-control border border-border-default bg-surface-subtle">
-                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-control bg-action-primary text-action-primary-foreground font-bold text-sm">
-                  W
-                </div>
-                <div>
-                  <h4 className="font-semibold text-text-primary text-sm">
-                    Lab Handoff &amp; Verification Checkpoint
-                  </h4>
-                  <p className="text-xs text-text-secondary mt-1">
-                    Wednesdays • 17:00 - 19:00 UTC • Live debugging and trace analysis
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex items-start gap-4 p-4 rounded-control border border-border-default bg-surface-subtle">
-                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-control bg-action-primary text-action-primary-foreground font-bold text-sm">
-                  F
-                </div>
-                <div>
-                  <h4 className="font-semibold text-text-primary text-sm">
-                    Peer Code Review &amp; Capstone Demo
-                  </h4>
-                  <p className="text-xs text-text-secondary mt-1">
-                    Fridays • 18:00 - 19:30 UTC • Production resilience &amp; failure injections
-                  </p>
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* Tab 3: Lab Environments */}
-        {activeTab === "labs" && (
-          <div className="rounded-panel border border-border-default bg-surface-raised p-6 shadow-xs space-y-6">
-            <div>
-              <h2 className="text-xl font-bold text-text-primary">Cloud Lab Tooling</h2>
-              <p className="mt-1 text-sm text-text-secondary">
-                Configure your local development environment to match production benchmarks.
-              </p>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="p-4 rounded-control border border-border-default bg-surface-subtle space-y-2">
-                <div className="flex items-center gap-2">
-                  <CheckCircle className="h-4 w-4 text-status-success" />
-                  <span className="font-semibold text-sm text-text-primary">Docker &amp; Containerization</span>
-                </div>
-                <p className="text-xs text-text-secondary">
-                  Local Postgres 17, Redis 7, and OpenTelemetry collector images provided in lab repositories.
+        {/* Right Column */}
+        <div className="space-y-7">
+          {/* Break-It Labs Card */}
+          <section id="labs">
+            <div className="mb-3 flex items-end justify-between">
+              <div>
+                <h2 className="font-display text-[16px] font-bold tracking-[-.03em] text-[#20231f] dark:text-[#f1efe8]">
+                  Break-It Labs
+                </h2>
+                <p className="mt-0.5 text-[10px] text-[#77776f] dark:text-[#aaa99f]">
+                  Practice diagnosing what breaks
                 </p>
               </div>
+              <Link
+                href="/learn/labs"
+                className="rounded-md px-2 py-1 text-[9px] font-bold text-[#80672d] hover:bg-[#f0eee8] dark:text-[#d0a94e] dark:hover:bg-[#252822] transition-colors"
+              >
+                Browse labs →
+              </Link>
+            </div>
 
-              <div className="p-4 rounded-control border border-border-default bg-surface-subtle space-y-2">
-                <div className="flex items-center gap-2">
-                  <CheckCircle className="h-4 w-4 text-status-success" />
-                  <span className="font-semibold text-sm text-text-primary">CLI Diagnostic Suite</span>
+            <article className="overflow-hidden rounded-xl border border-[#e8e5de] bg-[#fffefa] dark:border-[#34362f] dark:bg-[#1a1d18]">
+              <div className="flex items-center justify-between bg-[#e8ece7] px-4 py-3 dark:bg-[#232f25]">
+                <span className="rounded-md bg-white/80 px-2 py-1 text-[8px] font-bold uppercase tracking-wider text-[#59725d] dark:bg-black/30 dark:text-[#7bb581]">
+                  Open challenge
+                </span>
+                <span className="flex items-center gap-1 text-[8px] text-[#69756a] dark:text-[#88998a]">
+                  <Clock3 className="h-3 w-3" />
+                  <span>~25 min</span>
+                </span>
+              </div>
+              <div className="p-4">
+                <h3 className="text-[11px] font-bold text-[#20231f] dark:text-[#f1efe8]">
+                  The runaway deployment
+                </h3>
+                <p className="mt-1.5 text-[9px] leading-4 text-[#77776f] dark:text-[#aaa99f]">
+                  A service keeps restarting after rollout. Follow the events, logs, and health checks to find the failure.
+                </p>
+                <div className="mt-4 flex items-center justify-between">
+                  <span className="text-[8px] text-[#85847b] dark:text-[#88877e]">
+                    Cloud Native · Lab 04
+                  </span>
+                  <Link
+                    href="/learn/labs"
+                    className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#20231f] px-3 text-[9px] font-semibold text-white hover:bg-[#383b34] dark:bg-[#34362f] dark:hover:bg-[#43463d] transition-colors"
+                  >
+                    <span>Open lab</span>
+                    <ArrowRight className="h-3 w-3" />
+                  </Link>
                 </div>
-                <p className="text-xs text-text-secondary">
-                  Kybern verification CLI runs contract tests, load scenarios, and chaos injection scripts.
+              </div>
+            </article>
+
+            <div className="mt-2 flex gap-2 rounded-lg border border-[#e8e5de] bg-[#f4f1e8] p-3 dark:border-[#34362f] dark:bg-[#252822]">
+              <LockKeyhole className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#8d712c] dark:text-[#d0a94e]" />
+              <p className="text-[8px] leading-4 text-[#6c6658] dark:text-[#aaa99f]">
+                Active cohort labs are private to enrolled learners. Closed public labs are available from the Academy homepage.
+              </p>
+            </div>
+          </section>
+
+          {/* Discussions Card */}
+          <section id="discussions">
+            <div className="mb-3 flex items-end justify-between">
+              <div>
+                <h2 className="font-display text-[16px] font-bold tracking-[-.03em] text-[#20231f] dark:text-[#f1efe8]">
+                  From your cohort
+                </h2>
+                <p className="mt-0.5 text-[10px] text-[#77776f] dark:text-[#aaa99f]">
+                  Learn in the open, together
                 </p>
               </div>
+              <Link
+                href="/learn/discussions"
+                className="rounded-md px-2 py-1 text-[9px] font-bold text-[#80672d] hover:bg-[#f0eee8] dark:text-[#d0a94e] dark:hover:bg-[#252822] transition-colors"
+              >
+                Open discussions →
+              </Link>
             </div>
-          </div>
-        )}
-      </div>
+
+            <div className="overflow-hidden rounded-xl border border-[#e8e5de] bg-[#fffefa] dark:border-[#34362f] dark:bg-[#1a1d18]">
+              {/* Thread 1 */}
+              <Link
+                href="/learn/discussions"
+                className="flex w-full items-start gap-3 border-b border-[#efede7] p-4 text-left hover:bg-[#fbfaf7] dark:border-[#34362f] dark:hover:bg-[#20231f] transition-colors"
+              >
+                <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#e6e1d4] text-[8px] font-bold text-[#655735] dark:bg-[#343026] dark:text-[#e4c676]">
+                  TO
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-[9px] font-bold text-[#20231f] dark:text-[#f1efe8]">
+                    Tracing retries without losing context
+                  </span>
+                  <span className="mt-1 block text-[8px] leading-4 text-[#85847b] dark:text-[#aaa99f]">
+                    Tomi Ojo · “I added a correlation ID at the worker boundary…”
+                  </span>
+                  <span className="mt-2 flex items-center gap-3 text-[8px] text-[#8b887f] dark:text-[#77776f]">
+                    <span className="flex items-center gap-1">
+                      <MessageCircle className="h-3 w-3" />
+                      <span>6 replies</span>
+                    </span>
+                    <span>35 min ago</span>
+                  </span>
+                </span>
+              </Link>
+
+              {/* Thread 2 */}
+              <Link
+                href="/learn/discussions"
+                className="flex w-full items-start gap-3 p-4 text-left hover:bg-[#fbfaf7] dark:hover:bg-[#20231f] transition-colors"
+              >
+                <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#e3e9e2] text-[8px] font-bold text-[#4f6b54] dark:bg-[#232f25] dark:text-[#7bb581]">
+                  CA
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-[9px] font-bold text-[#20231f] dark:text-[#f1efe8]">
+                    Where should readiness checks live?
+                  </span>
+                  <span className="mt-1 block text-[8px] leading-4 text-[#85847b] dark:text-[#aaa99f]">
+                    Chidi A. · “I’m comparing startup and dependency checks…”
+                  </span>
+                  <span className="mt-2 flex items-center gap-3 text-[8px] text-[#8b887f] dark:text-[#77776f]">
+                    <span className="flex items-center gap-1">
+                      <MessageCircle className="h-3 w-3" />
+                      <span>3 replies</span>
+                    </span>
+                    <span>Yesterday</span>
+                  </span>
+                </span>
+              </Link>
+            </div>
+          </section>
+        </div>
+      </section>
+
+      {/* Footer */}
+      <footer className="mt-12 flex flex-col gap-2 border-t border-[#e8e5de] pt-5 text-[9px] text-[#96958d] dark:border-[#34362f] dark:text-[#7d7c75] sm:flex-row sm:items-center sm:justify-between">
+        <span>Kybern Academy · Learn with purpose.</span>
+        <span className="flex items-center gap-4">
+          <a
+            href="mailto:academy@kybern.io"
+            className="hover:text-[#505148] dark:hover:text-[#f1efe8] transition-colors"
+          >
+            Support
+          </a>
+          <Link
+            href="/privacy"
+            className="hover:text-[#505148] dark:hover:text-[#f1efe8] transition-colors"
+          >
+            Privacy
+          </Link>
+          <span>Sample data for preview</span>
+        </span>
+      </footer>
     </div>
   );
 }

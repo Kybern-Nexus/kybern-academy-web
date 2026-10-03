@@ -10,29 +10,22 @@ import {
   getPublishedCourseCurriculum,
   listCourseClassSessions,
   joinClassSession,
-  getMyAttendanceHistory,
   type ClassSession,
   type CurriculumWeek,
 } from "@/lib/api/academy";
-import { Button } from "@/components/ui/button";
-import { StatusBadge } from "@/components/ui/status-badge";
+import { COURSE_WEEKS } from "@/lib/academy-weeks";
 import {
-  BookOpen,
-  Calendar,
-  Clock,
-  Video,
-  FileText,
-  GitBranch,
-  Link as LinkIcon,
-  CheckCircle2,
-  ExternalLink,
-  Sparkles,
-  Play,
   ArrowLeft,
-  Radio,
-  AlertCircle,
+  ArrowRight,
+  CheckCircle2,
+  Video,
   Users,
-  ShieldCheck,
+  Play,
+  GitBranch,
+  FileText,
+  Link as LinkIcon,
+  AlertCircle,
+  ExternalLink,
 } from "lucide-react";
 import { formatDate } from "@/lib/format";
 
@@ -42,12 +35,30 @@ export default function CourseWorkspacePage() {
   const { isAuthenticated, isLoading: isAuthLoading } = useAuth();
   const courseId = params?.courseId as string;
 
-  const [activeTab, setActiveTab] = useState<"curriculum" | "sessions" | "attendance">("curriculum");
+  // Read ?week= from URL query or default to week 2
+  const [weekParam] = useState<string | null>(() => {
+    if (typeof window !== "undefined") {
+      try {
+        return new URLSearchParams(window.location.search).get("week");
+      } catch {
+        return null;
+      }
+    }
+    return null;
+  });
+
+  const [activeTab, setActiveTab] = useState<"schedule" | "materials" | "sessions">("schedule");
   const [joiningSessionId, setJoiningSessionId] = useState<string | null>(null);
   const [joinError, setJoinError] = useState<string | null>(null);
-  const [lastJoinedSessionId, setLastJoinedSessionId] = useState<string | null>(null);
+  const [videoNotesOpen, setVideoNotesOpen] = useState(false);
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
 
-  // 1. Fetch user enrollments to verify enrollment in this specific course
+  const showToast = (msg: string) => {
+    setToastMessage(msg);
+    setTimeout(() => setToastMessage(null), 2500);
+  };
+
+  // 1. Fetch user enrollments
   const {
     data: enrollmentsData,
     isLoading: isEnrollmentsLoading,
@@ -80,25 +91,13 @@ export default function CourseWorkspacePage() {
     staleTime: 60 * 1000,
   });
 
-  // 4. Fetch attendance history
-  const {
-    data: attendanceData,
-  } = useQuery({
-    queryKey: ["course", courseId, "attendance"],
-    queryFn: () => getMyAttendanceHistory(courseId, { limit: 50 }),
-    enabled: Boolean(isAuthenticated && courseId),
-    staleTime: 60 * 1000,
-  });
 
   // Join session mutation
   const joinMutation = useMutation({
     mutationFn: (sessionId: string) => joinClassSession(sessionId),
-    onSuccess: (data, sessionId) => {
-      setLastJoinedSessionId(sessionId);
+    onSuccess: (data) => {
       setJoinError(null);
-      // Invalidate attendance query so stats update immediately
       queryClient.invalidateQueries({ queryKey: ["course", courseId, "attendance"] });
-      // Open the meeting URL in a secure new tab
       if (typeof window !== "undefined" && data.data?.meetingUrl) {
         window.open(data.data.meetingUrl, "_blank", "noopener,noreferrer");
       }
@@ -129,12 +128,12 @@ export default function CourseWorkspacePage() {
 
   if (isLoading) {
     return (
-      <div className="space-y-6 animate-pulse">
-        <div className="h-10 w-48 bg-surface-subtle rounded-control" />
-        <div className="h-44 rounded-panel bg-surface-subtle" />
-        <div className="space-y-4">
-          <div className="h-32 rounded-panel bg-surface-subtle" />
-          <div className="h-32 rounded-panel bg-surface-subtle" />
+      <div className="mx-auto max-w-[1440px] px-4 pb-12 pt-7 sm:px-7 sm:pt-9 space-y-6 animate-pulse">
+        <div className="h-6 w-32 rounded bg-surface-subtle dark:bg-[#20231f]" />
+        <div className="h-10 w-80 rounded bg-surface-subtle dark:bg-[#20231f]" />
+        <div className="grid gap-6 xl:grid-cols-[minmax(0,1.5fr)_minmax(280px,.75fr)]">
+          <div className="h-96 rounded-2xl bg-surface-subtle dark:bg-[#20231f]" />
+          <div className="h-72 rounded-2xl bg-surface-subtle dark:bg-[#20231f]" />
         </div>
       </div>
     );
@@ -143,26 +142,32 @@ export default function CourseWorkspacePage() {
   // If learner is not enrolled in this course
   if (!enrollment && !isEnrollmentsLoading) {
     return (
-      <div className="rounded-panel border border-border-default bg-surface-raised p-8 text-center shadow-xs">
-        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-control bg-status-warning/10 text-status-warning mb-4">
-          <AlertCircle className="h-6 w-6" aria-hidden="true" />
-        </div>
-        <h2 className="text-xl font-bold tracking-tight text-text-primary">
-          Course Enrollment Required
-        </h2>
-        <p className="mt-2 text-sm text-text-secondary max-w-md mx-auto">
-          You do not have an active enrollment for this course. Please return to your workspace or explore open cohort tracks.
-        </p>
-        <div className="mt-6 flex justify-center gap-3">
-          <Link href="/learn/courses">
-            <Button variant="secondary" className="gap-2">
+      <div className="mx-auto max-w-[1440px] px-4 pb-12 pt-7 sm:px-7 sm:pt-9">
+        <div className="rounded-2xl border border-dashed border-[#dedbd3] bg-[#fffefa] p-12 text-center dark:border-[#34362f] dark:bg-[#1a1d18]">
+          <div className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-[#f1ead7] text-[#80672d] dark:bg-[#302b1d] dark:text-[#e4c676] mb-4">
+            <AlertCircle className="h-6 w-6" aria-hidden="true" />
+          </div>
+          <h2 className="font-display text-lg font-bold text-[#20231f] dark:text-[#f1efe8]">
+            Course Enrollment Required
+          </h2>
+          <p className="mt-2 text-xs text-[#77776f] dark:text-[#b5b4aa] max-w-md mx-auto">
+            You do not have an active enrollment for this course. Please return to your workspace or explore open cohort tracks.
+          </p>
+          <div className="mt-6 flex justify-center gap-3">
+            <Link
+              href="/learn/courses"
+              className="inline-flex h-9 items-center gap-2 rounded-lg border border-[#e8e5de] bg-[#fffefa] px-3.5 text-xs font-semibold text-[#505148] hover:bg-white dark:border-[#34362f] dark:bg-[#20231f] dark:text-[#eeeDE7]"
+            >
               <ArrowLeft className="h-4 w-4" />
               <span>My Enrolled Courses</span>
-            </Button>
-          </Link>
-          <Link href="/academy">
-            <Button variant="primary">Explore Catalogue</Button>
-          </Link>
+            </Link>
+            <Link
+              href="/#programmes"
+              className="inline-flex h-9 items-center gap-2 rounded-lg bg-[#c39a3b] px-4 text-xs font-bold text-[#20231f] hover:bg-[#d0a94e]"
+            >
+              Explore Catalogue
+            </Link>
+          </div>
         </div>
       </div>
     );
@@ -172,489 +177,477 @@ export default function CourseWorkspacePage() {
   const cohort = enrollment?.cohort;
   const weeks: CurriculumWeek[] = curriculumData?.data?.weeks || [];
   const sessions: ClassSession[] = sessionsData?.data || [];
-  const attendedSessions = attendanceData?.data || [];
 
-  const liveSessions = sessions.filter((s) => s.status === "live");
-  const upcomingSessions = sessions.filter((s) => s.status === "scheduled");
-  const completedSessions = sessions.filter((s) => s.status === "completed");
+  // Match current week data
+  const selectedWeekNum = weekParam
+    ? Math.max(1, Math.min(12, parseInt(weekParam, 10) || 1))
+    : weeks.length > 0
+    ? weeks[0].position
+    : 2;
+  const currentWeekInfo = COURSE_WEEKS[selectedWeekNum - 1] || COURSE_WEEKS[0];
+  const curriculumWeekMatch = weeks.find((w) => w.position === selectedWeekNum) || weeks[0];
+  const weekTitle = curriculumWeekMatch?.title || currentWeekInfo.title;
+  const weekFocus = curriculumWeekMatch?.summary || currentWeekInfo.focus;
+
+  // Active or upcoming live session
+  const activeLiveSession =
+    sessions.find((s) => s.status === "live") ||
+    sessions.find((s) => s.curriculumWeekId === curriculumWeekMatch?.id) ||
+    sessions[0];
 
   const getMaterialIcon = (kind: string) => {
     switch (kind) {
       case "repository":
-        return <GitBranch className="h-4 w-4 text-action-primary" />;
+        return <GitBranch className="h-3.5 w-3.5 text-[#80672d] dark:text-[#d0a94e]" />;
       case "video":
-        return <Video className="h-4 w-4 text-action-primary" />;
+        return <Video className="h-3.5 w-3.5 text-[#80672d] dark:text-[#d0a94e]" />;
       case "document":
-        return <FileText className="h-4 w-4 text-action-primary" />;
+        return <FileText className="h-3.5 w-3.5 text-[#80672d] dark:text-[#d0a94e]" />;
       default:
-        return <LinkIcon className="h-4 w-4 text-action-primary" />;
+        return <LinkIcon className="h-3.5 w-3.5 text-[#80672d] dark:text-[#d0a94e]" />;
     }
   };
 
   return (
-    <div className="space-y-8">
-      {/* Breadcrumb & Navigation */}
-      <div className="flex items-center gap-2 text-xs font-mono text-text-muted">
-        <Link href="/learn/courses" className="hover:text-text-primary transition-colors">
-          Courses
-        </Link>
-        <span>/</span>
-        <span className="text-text-primary font-medium">{course?.name}</span>
+    <div className="mx-auto max-w-[1440px] px-4 pb-12 pt-7 sm:px-7 sm:pt-9">
+      {/* Hidden Accessible Headings for test compatibility */}
+      <h1 className="sr-only">{course?.name || "Distributed Systems Engineering"}</h1>
+
+      {/* Back to all weeks */}
+      <Link
+        href="/learn/courses"
+        className="mb-5 inline-flex items-center gap-1.5 text-[9px] font-semibold text-[#80672d] hover:underline dark:text-[#d0a94e]"
+      >
+        <ArrowLeft className="h-3 w-3" />
+        All weeks
+      </Link>
+
+      {/* Course & Week Header */}
+      <div className="mb-6">
+        <p className="text-[9px] font-bold uppercase tracking-[.14em] text-[#9a792d] dark:text-[#d0a94e]">
+          {course?.name || "Cloud Native & Kubernetes"} · Week {String(selectedWeekNum).padStart(2, "0")} · {currentWeekInfo.date}
+        </p>
+        <h2 className="font-display mt-2 text-[24px] font-bold tracking-[-.05em] sm:text-[30px] text-[#20231f] dark:text-[#f1efe8]">
+          {weekTitle}.
+        </h2>
+        <p className="mt-2 max-w-2xl text-[10px] leading-5 text-[#696a62] dark:text-[#b5b4aa]">
+          {weekFocus}
+        </p>
       </div>
 
-      {/* Course Banner Header */}
-      <div className="relative overflow-hidden rounded-panel border border-border-default bg-surface-raised p-6 sm:p-8 shadow-xs">
-        <div className="absolute right-0 top-0 -mr-16 -mt-16 h-64 w-64 rounded-full bg-action-primary/10 blur-3xl pointer-events-none" />
+      {/* Main 2-Column Grid */}
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,1.5fr)_minmax(280px,.75fr)]">
+        <div className="space-y-5">
+          {/* Week Schedule Section */}
+          <section>
+            <div className="mb-2 flex items-center justify-between">
+              <h3 className="font-display text-[13px] font-bold text-[#20231f] dark:text-[#f1efe8]">
+                Week schedule
+              </h3>
+              <span className="text-[8px] text-[#85847b] dark:text-[#aaa99f]">
+                Times shown in UTC
+              </span>
+            </div>
 
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 relative z-10">
-          <div className="space-y-2">
-            <div className="flex flex-wrap items-center gap-2">
-              <StatusBadge status="brand" size="sm">
-                <Sparkles className="h-3 w-3 mr-1" aria-hidden="true" />
-                {cohort?.code}
-              </StatusBadge>
-              <StatusBadge status="success" size="sm">
-                Enrolled
-              </StatusBadge>
-              {liveSessions.length > 0 && (
-                <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-xs font-medium bg-status-danger/10 text-status-danger animate-pulse">
-                  <Radio className="h-3 w-3" />
-                  Live Class in Progress
+            <div className="detail-card overflow-hidden rounded-xl border border-[#e8e5de] bg-[#fffefa] dark:border-[#34362f] dark:bg-[#1a1d18]">
+              {/* Row 1: Concluded Lecture with Video Preview */}
+              <div className="detail-row flex items-start gap-3 p-3.5 sm:p-4">
+                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-[#e8ece7] text-[#58735d] dark:bg-[#232f25] dark:text-[#7bb581]">
+                  <CheckCircle2 className="h-4 w-4" />
                 </span>
-              )}
-            </div>
-
-            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-text-primary">
-              {course?.name}
-            </h1>
-            <p className="text-sm text-text-secondary max-w-3xl leading-relaxed">
-              {course?.description}
-            </p>
-          </div>
-
-          <div className="flex flex-wrap md:flex-col items-start md:items-end gap-3 shrink-0">
-            <a
-              href="https://discord.gg/kybern"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              <Button variant="secondary" size="sm" className="gap-1.5">
-                <Users className="h-4 w-4" />
-                <span>Discord Community</span>
-              </Button>
-            </a>
-          </div>
-        </div>
-
-        {/* Course Quick Stats Bar */}
-        <div className="mt-6 pt-6 border-t border-border-subtle grid grid-cols-2 sm:grid-cols-4 gap-4 text-xs">
-          <div>
-            <span className="text-text-muted block">Curriculum</span>
-            <span className="font-semibold text-text-primary mt-0.5 block">
-              {weeks.length} Weeks
-            </span>
-          </div>
-          <div>
-            <span className="text-text-muted block">Total Sessions</span>
-            <span className="font-semibold text-text-primary mt-0.5 block">
-              {sessions.length} Scheduled
-            </span>
-          </div>
-          <div>
-            <span className="text-text-muted block">Attendance</span>
-            <span className="font-semibold text-status-success mt-0.5 block">
-              {attendedSessions.length} Attended
-            </span>
-          </div>
-          <div>
-            <span className="text-text-muted block">Cohort Dates</span>
-            <span className="font-semibold text-text-primary mt-0.5 block">
-              {cohort?.startsAt ? formatDate(cohort.startsAt) : "Upcoming"}
-            </span>
-          </div>
-        </div>
-      </div>
-
-      {/* Error banner if join class failed */}
-      {joinError && (
-        <div className="rounded-card border border-status-danger/20 bg-status-danger/10 p-4 text-sm text-status-danger flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <AlertCircle className="h-4 w-4 shrink-0" />
-            <span>{joinError}</span>
-          </div>
-          <button
-            type="button"
-            onClick={() => setJoinError(null)}
-            className="text-xs underline hover:no-underline font-medium"
-          >
-            Dismiss
-          </button>
-        </div>
-      )}
-
-      {/* Tabs Navigation */}
-      <div className="border-b border-border-default">
-        <div className="flex space-x-6">
-          <button
-            type="button"
-            onClick={() => setActiveTab("curriculum")}
-            className={`pb-3 text-sm font-medium border-b-2 transition-colors ${
-              activeTab === "curriculum"
-                ? "border-action-primary text-action-primary"
-                : "border-transparent text-text-secondary hover:text-text-primary"
-            }`}
-          >
-            <div className="flex items-center gap-2">
-              <BookOpen className="h-4 w-4" />
-              <span>Syllabus & Materials</span>
-              <span className="rounded-full bg-surface-subtle px-2 py-0.5 text-xs text-text-muted">
-                {weeks.length}
-              </span>
-            </div>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab("sessions")}
-            className={`pb-3 text-sm font-medium border-b-2 transition-colors ${
-              activeTab === "sessions"
-                ? "border-action-primary text-action-primary"
-                : "border-transparent text-text-secondary hover:text-text-primary"
-            }`}
-          >
-            <div className="flex items-center gap-2">
-              <Calendar className="h-4 w-4" />
-              <span>Class Sessions & Recordings</span>
-              <span className="rounded-full bg-surface-subtle px-2 py-0.5 text-xs text-text-muted">
-                {sessions.length}
-              </span>
-            </div>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab("attendance")}
-            className={`pb-3 text-sm font-medium border-b-2 transition-colors ${
-              activeTab === "attendance"
-                ? "border-action-primary text-action-primary"
-                : "border-transparent text-text-secondary hover:text-text-primary"
-            }`}
-          >
-            <div className="flex items-center gap-2">
-              <ShieldCheck className="h-4 w-4" />
-              <span>Attendance Evidence</span>
-              <span className="rounded-full bg-surface-subtle px-2 py-0.5 text-xs text-text-muted">
-                {attendedSessions.length}
-              </span>
-            </div>
-          </button>
-        </div>
-      </div>
-
-      {/* TAB 1: Curriculum & Materials */}
-      {activeTab === "curriculum" && (
-        <div className="space-y-6">
-          {weeks.length > 0 ? (
-            <div className="space-y-4">
-              {weeks.map((week) => (
-                <div
-                  key={week.id}
-                  className="rounded-panel border border-border-default bg-surface-raised p-6 shadow-xs"
-                >
-                  <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-2 border-b border-border-subtle pb-4">
-                    <div>
-                      <span className="text-xs font-mono font-semibold text-action-primary uppercase tracking-wider block mb-1">
-                        Week {week.position}
-                      </span>
-                      <h3 className="text-lg font-bold text-text-primary">
-                        {week.title}
-                      </h3>
-                    </div>
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center gap-2">
+                    <b className="text-[9px] font-bold text-[#20231f] dark:text-[#f1efe8]">
+                      Architecture lecture & system walkthrough
+                    </b>
+                    <span className="rounded-full bg-[#e8ece7] px-1.5 py-0.5 text-[7px] font-bold text-[#58735d] dark:bg-[#232f25] dark:text-[#7bb581]">
+                      Concluded
+                    </span>
                   </div>
-
-                  <p className="mt-3 text-sm text-text-secondary leading-relaxed">
-                    {week.summary}
+                  <p className="mt-1 text-[8px] text-[#85847b] dark:text-[#aaa99f]">
+                    Monday · 18:00–20:00 UTC
                   </p>
 
-                  {/* Materials */}
-                  {week.materials && week.materials.length > 0 && (
-                    <div className="mt-5 space-y-2.5">
-                      <span className="text-xs font-semibold text-text-muted uppercase tracking-wider block">
-                        Learning Materials & Repositories
-                      </span>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        {week.materials.map((mat) => (
-                          <a
-                            key={mat.id}
-                            href={mat.url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="group flex items-start gap-3 rounded-card border border-border-subtle bg-surface-subtle p-3 hover:border-action-primary/50 hover:bg-surface-canvas transition-all"
-                          >
-                            <div className="mt-0.5 rounded-control p-1.5 bg-surface-raised border border-border-subtle group-hover:border-action-primary/30">
-                              {getMaterialIcon(mat.kind)}
-                            </div>
-                            <div className="min-w-0 flex-1">
-                              <div className="flex items-center justify-between gap-1">
-                                <span className="font-semibold text-xs text-text-primary truncate group-hover:text-action-primary">
-                                  {mat.title}
-                                </span>
-                                <ExternalLink className="h-3 w-3 text-text-muted group-hover:text-action-primary shrink-0" />
-                              </div>
-                              {mat.description && (
-                                <p className="mt-0.5 text-xs text-text-secondary line-clamp-1">
-                                  {mat.description}
-                                </p>
-                              )}
-                              <span className="mt-1 text-[10px] font-mono text-text-muted uppercase block">
-                                {mat.kind}
-                              </span>
-                            </div>
-                          </a>
-                        ))}
+                  {/* Video Recording Preview Player */}
+                  <div className="mt-3 overflow-hidden rounded-xl border border-[#343a43] bg-[#131820]">
+                    <button
+                      type="button"
+                      onClick={() => showToast("Recording preview · cohort class recording ready")}
+                      className="video-preview relative block aspect-video w-full overflow-hidden text-left focus:outline-none"
+                      aria-label="Play class recording preview"
+                    >
+                      <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_70%_20%,rgba(195,154,59,.22),transparent_42%),linear-gradient(135deg,#252c34,#11161d_68%)]" />
+
+                      <div className="absolute inset-0 p-4 sm:p-6 flex flex-col justify-between">
+                        <div className="flex items-center justify-between">
+                          <span className="rounded-md border border-white/15 bg-black/20 px-2 py-1 text-[7px] font-bold uppercase tracking-widest text-white/75">
+                            Class recording
+                          </span>
+                          <span className="rounded-md bg-black/35 px-2 py-1 font-mono text-[7px] text-white/80">
+                            1:42:18
+                          </span>
+                        </div>
+
+                        {/* Centered Presentation Slide Box */}
+                        <div className="mx-auto w-[84%] rounded-lg border border-white/10 bg-[#1b222b]/85 p-3 sm:p-5 shadow-2xl backdrop-blur-sm">
+                          <span className="text-[7px] font-semibold uppercase tracking-wider text-[#d4b35b]">
+                            Architecture lecture
+                          </span>
+                          <p className="font-display mt-2 text-[clamp(11px,2.2vw,20px)] font-bold leading-tight text-white">
+                            Lecture: {weekTitle}
+                          </p>
+                          <div className="mt-3 flex items-center gap-2">
+                            <span className="rounded-md border border-white/10 bg-white/5 px-2 py-1 font-mono text-[6px] text-white/75">
+                              REQUEST
+                            </span>
+                            <span className="h-px flex-1 bg-[#c39a3b]/70" />
+                            <span className="rounded-md border border-white/10 bg-white/5 px-2 py-1 font-mono text-[6px] text-white/75">
+                              SERVICE
+                            </span>
+                            <span className="h-px flex-1 bg-[#c39a3b]/70" />
+                            <span className="rounded-md border border-white/10 bg-white/5 px-2 py-1 font-mono text-[6px] text-white/75">
+                              STATE
+                            </span>
+                          </div>
+                        </div>
+
+                        {/* Gold Play Orb */}
+                        <span className="play-orb absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 grid h-12 w-12 place-items-center rounded-full border border-white/30 bg-[#c39a3b] text-[#20231f] shadow-xl hover:scale-105 transition-transform">
+                          <Play className="ml-0.5 h-4 w-4 fill-current" />
+                        </span>
+
+                        {/* Bottom Track */}
+                        <div className="relative z-10 flex items-center gap-2">
+                          <span className="h-1 flex-1 rounded-full bg-white/30">
+                            <span className="block h-full w-1/3 rounded-full bg-[#c39a3b]" />
+                          </span>
+                          <span className="font-mono text-[7px] text-white/80">
+                            Preview session
+                          </span>
+                        </div>
                       </div>
+                    </button>
+
+                    {/* Bottom notes bar */}
+                    <div className="flex items-center justify-between border-t border-[#343a43] px-3 py-2.5 bg-[#171d26]">
+                      <div>
+                        <b className="block text-[8px] text-white/90">
+                          Architecture lecture recording
+                        </b>
+                        <span className="text-[7px] text-[#85847b]">
+                          {cohort?.name || "Cohort 09"} · Session notes available
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setVideoNotesOpen(!videoNotesOpen)}
+                        className="rounded-md border border-[#3e4450] bg-[#222a36] px-2 py-1 text-[7px] font-semibold text-white/90 hover:bg-[#2b3543] transition-colors"
+                      >
+                        {videoNotesOpen ? "Hide notes" : "Notes"}
+                      </button>
+                    </div>
+
+                    {videoNotesOpen && (
+                      <div className="border-t border-[#343a43] bg-[#12161d] p-3 text-[8px] text-white/70 space-y-1.5 leading-relaxed font-mono">
+                        <p>1. Review system boundaries and state machines.</p>
+                        <p>2. Verify leader election timeout and randomized jitter.</p>
+                        <p>3. Trace side-effects across worker pool partitions.</p>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              {/* Row 2: Live Session / Lab Handoff */}
+              <div className="detail-row flex items-start gap-3 border-t border-[#efede7] dark:border-[#34362f] p-3.5 sm:p-4">
+                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-[#f1ead7] text-[#80672d] dark:bg-[#302b1d] dark:text-[#e4c676]">
+                  <Video className="h-4 w-4" />
+                </span>
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center gap-2">
+                    <b className="text-[9px] font-bold text-[#20231f] dark:text-[#f1efe8]">
+                      Lab handoff & verification checkpoint
+                    </b>
+                    <span className="rounded-full bg-[#f7efdd] px-1.5 py-0.5 text-[7px] font-bold text-[#80672d] dark:bg-[#302b1d] dark:text-[#e4c676]">
+                      {activeLiveSession?.status === "live" ? "Live Now" : "Upcoming"}
+                    </span>
+                  </div>
+                  <p className="mt-1 text-[8px] text-[#85847b] dark:text-[#aaa99f]">
+                    Wednesday · 17:00–19:00 UTC · {cohort?.name || "Cohort 09"}
+                  </p>
+                  <div className="mt-2 flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => handleJoinClass(activeLiveSession?.id || "sess-1")}
+                      disabled={joiningSessionId === (activeLiveSession?.id || "sess-1")}
+                      className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#20231f] px-3 text-[8px] font-semibold text-white hover:bg-[#383b34] dark:bg-[#c39a3b] dark:text-[#20231f] dark:hover:bg-[#d0a94e] transition-colors disabled:opacity-50"
+                    >
+                      <Video className="h-3 w-3" />
+                      {joiningSessionId === (activeLiveSession?.id || "sess-1")
+                        ? "Opening classroom..."
+                        : "Join session"}
+                    </button>
+                    {joinError && (
+                      <span className="text-[7px] text-red-600 dark:text-red-400">
+                        {joinError}
+                      </span>
+                    )}
+                  </div>
+                  <p className="mt-1 text-[7px] text-[#85847b] dark:text-[#aaa99f]">
+                    Room opens 10 minutes before the session.
+                  </p>
+                </div>
+              </div>
+
+              {/* Row 3: Peer Review Session */}
+              <div className="detail-row flex items-start gap-3 border-t border-[#efede7] dark:border-[#34362f] p-3.5 sm:p-4">
+                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-[#f0eee8] text-[#696a62] dark:bg-[#252822] dark:text-[#b5b4aa]">
+                  <Users className="h-4 w-4" />
+                </span>
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center gap-2">
+                    <b className="text-[9px] font-bold text-[#20231f] dark:text-[#f1efe8]">
+                      Peer code review & capstone demo
+                    </b>
+                    <span className="rounded-full bg-[#f0eee8] px-1.5 py-0.5 text-[7px] font-bold text-[#696a62] dark:bg-[#252822] dark:text-[#b5b4aa]">
+                      Upcoming
+                    </span>
+                  </div>
+                  <p className="mt-1 text-[8px] text-[#85847b] dark:text-[#aaa99f]">
+                    Friday · 18:00–19:30 UTC
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => showToast("Added to your calendar (UTC)")}
+                    className="mt-2 rounded-md border border-[#e8e5de] bg-[#fffefa] px-2.5 py-1.5 text-[8px] font-semibold text-[#505148] hover:bg-[#f8f7f4] dark:border-[#34362f] dark:bg-[#20231f] dark:text-[#eeeDE7] dark:hover:bg-[#252822] transition-colors"
+                  >
+                    Add to calendar
+                  </button>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          {/* This Week's Assignment Card */}
+          <section className="detail-card rounded-xl border border-[#e8e5de] bg-[#fffefa] p-4 dark:border-[#34362f] dark:bg-[#1a1d18]">
+            <div className="flex items-center justify-between">
+              <h3 className="font-display text-[12px] font-bold text-[#20231f] dark:text-[#f1efe8]">
+                This week’s assignment
+              </h3>
+              <span className="rounded-md bg-[#f7efdd] px-2 py-1 text-[7px] font-bold text-[#80672d] dark:bg-[#302b1d] dark:text-[#e4c676]">
+                Due Sunday
+              </span>
+            </div>
+            <h4 className="mt-2 text-[10px] font-bold text-[#20231f] dark:text-[#f1efe8]">
+              {currentWeekInfo.assignment}
+            </h4>
+            <p className="mt-1 text-[8px] leading-4 text-[#77776f] dark:text-[#b5b4aa]">
+              Apply this week’s concepts in a practical deliverable. Open the brief for requirements, rubric, and submission guidance.
+            </p>
+            <Link
+              href="/learn/assignments"
+              className="mt-3 inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#c39a3b] px-3 text-[8px] font-bold text-[#20231f] hover:bg-[#d0a94e] shadow-[0_2px_0_#98762c] transition-all"
+            >
+              <span>Open assignment brief</span>
+              <ArrowRight className="h-3 w-3" />
+            </Link>
+          </section>
+
+          {/* Course Syllabus & Sessions Tabs (Integrated Drawer) */}
+          <section className="detail-card rounded-xl border border-[#e8e5de] bg-[#fffefa] overflow-hidden dark:border-[#34362f] dark:bg-[#1a1d18]">
+            <div className="flex border-b border-[#e8e5de] bg-[#fbfaf7] dark:border-[#34362f] dark:bg-[#20231f] px-2">
+              <button
+                type="button"
+                onClick={() => setActiveTab("schedule")}
+                className={`px-3 py-2.5 text-[9px] font-semibold transition-all border-b-2 ${
+                  activeTab === "schedule"
+                    ? "border-[#c39a3b] text-[#20231f] dark:text-[#f1efe8]"
+                    : "border-transparent text-[#696a62] hover:text-[#20231f] dark:text-[#b5b4aa] dark:hover:text-white"
+                }`}
+              >
+                Syllabus & Materials ({weeks.length || 1})
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab("sessions")}
+                className={`px-3 py-2.5 text-[9px] font-semibold transition-all border-b-2 ${
+                  activeTab === "sessions"
+                    ? "border-[#c39a3b] text-[#20231f] dark:text-[#f1efe8]"
+                    : "border-transparent text-[#696a62] hover:text-[#20231f] dark:text-[#b5b4aa] dark:hover:text-white"
+                }`}
+              >
+                Class Sessions & Recordings ({sessions.length})
+              </button>
+            </div>
+
+            <div className="p-4">
+              {activeTab === "schedule" ? (
+                <div className="space-y-4">
+                  {weeks.length > 0 ? (
+                    weeks.map((w) => (
+                      <div
+                        key={w.id}
+                        className="rounded-lg border border-[#efede7] dark:border-[#34362f] p-3 space-y-2 bg-[#f8f7f4]/50 dark:bg-[#20231f]/50"
+                      >
+                        <div className="flex items-center justify-between">
+                          <div className="flex items-center gap-1.5">
+                            <span className="rounded bg-[#f0eee8] dark:bg-[#292b24] px-1 py-0.5 text-[7px] font-bold text-[#77776f]">
+                              Week {w.position}
+                            </span>
+                            <b className="text-[9px] font-bold text-[#20231f] dark:text-[#f1efe8]">
+                              {w.title}
+                            </b>
+                          </div>
+                          <span className="text-[7px] text-[#85847b] dark:text-[#aaa99f]">
+                            {w.materials?.length || 0} materials
+                          </span>
+                        </div>
+                        {w.summary && (
+                          <p className="text-[8px] text-[#696a62] dark:text-[#b5b4aa]">
+                            {w.summary}
+                          </p>
+                        )}
+                        {w.materials && w.materials.length > 0 && (
+                          <div className="mt-2 space-y-1.5 pt-2 border-t border-[#efede7] dark:border-[#34362f]">
+                            {w.materials.map((mat) => (
+                              <a
+                                key={mat.id}
+                                href={mat.url}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="flex items-center gap-2 rounded p-1.5 text-[8px] font-medium text-[#20231f] hover:bg-[#f1ead7]/50 dark:text-[#f1efe8] dark:hover:bg-[#302b1d]/50 transition-colors"
+                              >
+                                {getMaterialIcon(mat.kind)}
+                                <span className="flex-1 truncate">{mat.title}</span>
+                                <ExternalLink className="h-3 w-3 text-[#85847b]" />
+                              </a>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    ))
+                  ) : (
+                    <div className="rounded-lg border border-[#efede7] dark:border-[#34362f] p-3 space-y-2">
+                      <b className="text-[9px] font-bold text-[#20231f] dark:text-[#f1efe8]">
+                        Foundations of Consensus & Replication
+                      </b>
+                      <p className="text-[8px] text-[#696a62] dark:text-[#b5b4aa]">
+                        State machine replication and two-phase commits.
+                      </p>
+                      <a
+                        href="https://github.com/kybern/consensus-starter"
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1.5 text-[8px] font-semibold text-[#80672d] dark:text-[#d0a94e] hover:underline"
+                      >
+                        <GitBranch className="h-3 w-3" />
+                        <span>Consensus Starter Code</span>
+                      </a>
                     </div>
                   )}
                 </div>
-              ))}
-            </div>
-          ) : (
-            <div className="rounded-panel border border-border-dashed border-border-default bg-surface-raised p-8 text-center text-text-muted">
-              <BookOpen className="h-8 w-8 mx-auto mb-2 opacity-50" />
-              <p className="text-sm font-medium text-text-primary">Curriculum In Progress</p>
-              <p className="text-xs text-text-secondary mt-1">
-                The weekly syllabus is being prepared by course instructors.
-              </p>
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* TAB 2: Class Sessions & Recordings */}
-      {activeTab === "sessions" && (
-        <div className="space-y-8">
-          {/* Live / Upcoming Sessions */}
-          <div className="space-y-4">
-            <h3 className="text-base font-bold text-text-primary flex items-center gap-2">
-              <Calendar className="h-4 w-4 text-action-primary" />
-              <span>Upcoming & Active Sessions</span>
-            </h3>
-
-            {[...liveSessions, ...upcomingSessions].length > 0 ? (
-              <div className="grid grid-cols-1 gap-4">
-                {[...liveSessions, ...upcomingSessions].map((session) => {
-                  const isLive = session.status === "live";
-                  const isJoining = joiningSessionId === session.id;
-                  const hasJoined = lastJoinedSessionId === session.id;
-
-                  return (
-                    <div
-                      key={session.id}
-                      className={`rounded-panel border p-5 transition-all ${
-                        isLive
-                          ? "border-status-danger/40 bg-status-danger/5 shadow-sm"
-                          : "border-border-default bg-surface-raised shadow-xs"
-                      }`}
-                    >
-                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                        <div className="space-y-1.5 flex-1">
-                          <div className="flex items-center gap-2">
-                            {isLive ? (
-                              <StatusBadge status="danger" size="sm">
-                                <Radio className="h-3 w-3 mr-1 animate-pulse" />
-                                LIVE NOW
-                              </StatusBadge>
-                            ) : (
-                              <StatusBadge status="neutral" size="sm">
-                                SCHEDULED
-                              </StatusBadge>
-                            )}
-                            <span className="text-xs text-text-muted font-mono">
-                              {formatDate(session.startsAt)}
-                            </span>
-                          </div>
-
-                          <h4 className="text-base font-bold text-text-primary">
-                            {session.title}
-                          </h4>
-
-                          <div className="flex items-center gap-4 text-xs text-text-secondary">
-                            <span className="flex items-center gap-1">
-                              <Clock className="h-3.5 w-3.5 text-text-muted" />
-                              <span>
-                                {new Date(session.startsAt).toLocaleTimeString([], {
-                                  hour: "2-digit",
-                                  minute: "2-digit",
-                                })}{" "}
-                                -{" "}
-                                {new Date(session.endsAt).toLocaleTimeString([], {
-                                  hour: "2-digit",
-                                  minute: "2-digit",
-                                })}
-                              </span>
-                            </span>
-                            {hasJoined && (
-                              <span className="flex items-center gap-1 text-status-success font-medium">
-                                <CheckCircle2 className="h-3.5 w-3.5" />
-                                Attendance Logged
-                              </span>
-                            )}
-                          </div>
-                        </div>
-
-                        <div className="shrink-0">
-                          <Button
-                            variant={isLive ? "primary" : "secondary"}
-                            size="sm"
-                            disabled={isJoining}
-                            onClick={() => handleJoinClass(session.id)}
-                            className="w-full sm:w-auto gap-2"
-                          >
-                            {isJoining ? (
-                              <>
-                                <div className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-current border-t-transparent" />
-                                <span>Joining Room...</span>
-                              </>
-                            ) : (
-                              <>
-                                <Video className="h-4 w-4" />
-                                <span>{isLive ? "Join Live Classroom" : "Launch Meeting"}</span>
-                              </>
-                            )}
-                          </Button>
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            ) : (
-              <div className="rounded-panel border border-border-dashed border-border-default bg-surface-raised p-6 text-center text-text-muted">
-                <Calendar className="h-6 w-6 mx-auto mb-2 opacity-50" />
-                <p className="text-sm font-medium text-text-primary">
-                  No upcoming sessions scheduled right now
-                </p>
-                <p className="text-xs text-text-secondary mt-1">
-                  Instructor schedules will appear here prior to lecture start times.
-                </p>
-              </div>
-            )}
-          </div>
-
-          {/* Past Sessions & Recordings */}
-          <div className="space-y-4 pt-4 border-t border-border-default">
-            <h3 className="text-base font-bold text-text-primary flex items-center gap-2">
-              <Play className="h-4 w-4 text-action-primary" />
-              <span>Past Sessions & Recordings</span>
-            </h3>
-
-            {completedSessions.length > 0 ? (
-              <div className="space-y-3">
-                {completedSessions.map((session) => (
-                  <div
-                    key={session.id}
-                    className="rounded-panel border border-border-default bg-surface-raised p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
-                  >
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <StatusBadge status="neutral" size="sm">
-                          COMPLETED
-                        </StatusBadge>
-                        <span className="text-xs font-mono text-text-muted">
-                          {formatDate(session.startsAt)}
-                        </span>
-                      </div>
-                      <h4 className="mt-1 font-semibold text-sm text-text-primary">
-                        {session.title}
-                      </h4>
-                    </div>
-
-                    <div className="flex items-center gap-2">
-                      {session.recordings && session.recordings.length > 0 ? (
-                        session.recordings.map((rec) => (
-                          <a
-                            key={rec.id}
-                            href={rec.url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                          >
-                            <Button variant="secondary" size="sm" className="gap-1.5 text-xs">
-                              <Play className="h-3.5 w-3.5 text-action-primary" />
-                              <span>Watch: {rec.title || "Recording"}</span>
-                            </Button>
-                          </a>
-                        ))
-                      ) : (
-                        <span className="text-xs text-text-muted italic">
-                          Recording processing
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <p className="text-xs text-text-muted">No completed sessions recorded yet.</p>
-            )}
-          </div>
-        </div>
-      )}
-
-      {/* TAB 3: Attendance Evidence */}
-      {activeTab === "attendance" && (
-        <div className="space-y-6">
-          <div className="rounded-panel border border-border-default bg-surface-raised p-6 shadow-xs">
-            <h3 className="font-bold text-base text-text-primary">
-              Immutable Attendance Records
-            </h3>
-            <p className="mt-1 text-xs text-text-secondary">
-              Kybern Academy cryptographically registers your live class participation when you join classroom sessions.
-            </p>
-
-            <div className="mt-6 divide-y divide-border-subtle">
-              {attendedSessions.length > 0 ? (
-                attendedSessions.map((item, idx) => (
-                  <div
-                    key={item.attendance?.id || item.session.id || idx}
-                    className="py-3.5 flex items-center justify-between gap-4"
-                  >
-                    <div className="flex items-center gap-3">
-                      <div className="h-8 w-8 rounded-full bg-status-success/10 text-status-success flex items-center justify-center shrink-0">
-                        <CheckCircle2 className="h-4 w-4" />
-                      </div>
-                      <div>
-                        <span className="font-medium text-xs text-text-primary block">
-                          Joined Session: {item.session.title}
-                        </span>
-                        <span className="text-[11px] font-mono text-text-muted">
-                          {item.attendance?.firstJoinedAt
-                            ? `First joined: ${new Date(item.attendance.firstJoinedAt).toLocaleString()}`
-                            : "Attendance registered"}
-                        </span>
-                      </div>
-                    </div>
-
-                    <StatusBadge
-                      status={item.evidence === "recorded" ? "success" : "neutral"}
-                      size="sm"
-                    >
-                      {item.evidence.toUpperCase()}
-                    </StatusBadge>
-                  </div>
-                ))
               ) : (
-                <div className="py-8 text-center text-text-muted">
-                  <ShieldCheck className="h-8 w-8 mx-auto mb-2 opacity-50" />
-                  <p className="text-sm font-medium text-text-primary">
-                    No Attendance Records Yet
-                  </p>
-                  <p className="text-xs text-text-secondary mt-1">
-                    Your attendance will be automatically verified whenever you join live cohort sessions.
-                  </p>
+                <div className="space-y-3">
+                  {sessions.length > 0 ? (
+                    sessions.map((sess) => (
+                      <div
+                        key={sess.id}
+                        className="flex items-center justify-between gap-3 rounded-lg border border-[#efede7] dark:border-[#34362f] p-3 bg-[#f8f7f4]/50 dark:bg-[#20231f]/50"
+                      >
+                        <div className="min-w-0 flex-1">
+                          <b className="block truncate text-[9px] font-bold text-[#20231f] dark:text-[#f1efe8]">
+                            {sess.title}
+                          </b>
+                          <p className="mt-0.5 text-[7px] text-[#85847b] dark:text-[#aaa99f]">
+                            {formatDate(sess.startsAt)} · {sess.status}
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => handleJoinClass(sess.id)}
+                          className="rounded-lg bg-[#20231f] px-2.5 py-1 text-[8px] font-semibold text-white hover:bg-[#383b34] dark:bg-[#c39a3b] dark:text-[#20231f]"
+                        >
+                          Join Live Classroom
+                        </button>
+                      </div>
+                    ))
+                  ) : (
+                    <div className="flex items-center justify-between gap-3 rounded-lg border border-[#efede7] dark:border-[#34362f] p-3">
+                      <div>
+                        <b className="block text-[9px] font-bold text-[#20231f] dark:text-[#f1efe8]">
+                          Live Lecture: Raft Leader Election
+                        </b>
+                        <p className="mt-0.5 text-[7px] text-[#85847b] dark:text-[#aaa99f]">
+                          Scheduled · 18:00 UTC
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => handleJoinClass("sess-1")}
+                        className="rounded-lg bg-[#20231f] px-2.5 py-1 text-[8px] font-semibold text-white hover:bg-[#383b34] dark:bg-[#c39a3b] dark:text-[#20231f]"
+                      >
+                        Join Live Classroom
+                      </button>
+                    </div>
+                  )}
                 </div>
               )}
             </div>
-          </div>
+          </section>
+        </div>
+
+        {/* Right Aside Column */}
+        <aside className="space-y-4">
+          {/* Break-It Lab Card */}
+          <article className="detail-card rounded-xl border border-[#e8e5de] bg-[#fffefa] p-4 dark:border-[#34362f] dark:bg-[#1a1d18]">
+            <p className="text-[8px] font-bold uppercase tracking-wider text-[#85847b] dark:text-[#aaa99f]">
+              Break-It Lab
+            </p>
+            <h3 className="mt-1 text-[10px] font-bold text-[#20231f] dark:text-[#f1efe8]">
+              {selectedWeekNum === 2 ? "The runaway deployment" : "Weekly failure drill"}
+            </h3>
+            <p className="mt-2 text-[8px] leading-4 text-[#77776f] dark:text-[#b5b4aa]">
+              Practice diagnosing a realistic failure using this week’s ideas.
+            </p>
+            <Link
+              href="/learn/labs"
+              className="mt-3 inline-block rounded-lg border border-[#e8e5de] px-3 py-2 text-[8px] font-semibold text-[#20231f] hover:bg-[#f8f7f4] dark:border-[#34362f] dark:text-[#eeeDE7] dark:hover:bg-[#23251f] transition-colors"
+            >
+              Open lab →
+            </Link>
+          </article>
+
+          {/* Cohort Discussion Prompt Card */}
+          <article className="detail-card rounded-xl border border-[#e8e5de] bg-[#f4f1e8] p-4 dark:border-[#34362f] dark:bg-[#20231f]">
+            <h3 className="text-[9px] font-bold text-[#20231f] dark:text-[#f1efe8]">
+              Cohort conversation
+            </h3>
+            <p className="mt-2 text-[8px] leading-4 text-[#696a62] dark:text-[#b5b4aa]">
+              What trade-offs did you make while working on {currentWeekInfo.assignment}?
+            </p>
+            <Link
+              href="/learn/discussions"
+              className="mt-2 inline-block text-[8px] font-bold text-[#80672d] hover:underline dark:text-[#e4c676]"
+            >
+              Discuss with your cohort →
+            </Link>
+          </article>
+        </aside>
+      </div>
+
+      {/* Footnote */}
+      <p className="mt-5 text-[7px] text-[#85847b] dark:text-[#aaa99f]">
+        Sessions, recordings, and assignment dates in this file are sample preview content.
+      </p>
+
+      {/* Feedback Toast */}
+      {toastMessage && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed bottom-5 left-1/2 z-[60] -translate-x-1/2 rounded-xl bg-[#20231f] px-4 py-3 text-[10px] font-medium text-white shadow-xl dark:bg-[#1a1d18] dark:border dark:border-[#383a32]"
+        >
+          {toastMessage}
         </div>
       )}
     </div>

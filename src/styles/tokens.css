@@ -1,22 +1,22 @@
 /* Kybern Design System - Semantic Tokens */
 :root {
-  /* Surface Tokens */
-  --color-surface-canvas: #f8fafc;
-  --color-surface-subtle: #f1f5f9;
+  /* Surface Tokens (Warm organic light theme from design) */
+  --color-surface-canvas: #f8f7f4;
+  --color-surface-subtle: #eae9e2;
   --color-surface-raised: #ffffff;
 
   /* Text Tokens */
-  --color-text-primary: #0f172a;
-  --color-text-secondary: #475569;
-  --color-text-muted: #64748b;
+  --color-text-primary: #1e211e;
+  --color-text-secondary: #696a62;
+  --color-text-muted: #8b887f;
 
   /* Border Tokens */
-  --color-border-default: #e2e8f0;
+  --color-border-default: #e9e6df;
 
   /* Action & Highlight Tokens (Kybern Gold) */
-  --color-action-primary: #ca8a04;
-  --color-action-primary-hover: #a16207;
-  --color-action-primary-foreground: #0f172a;
+  --color-action-primary: #c39a3b;
+  --color-action-primary-hover: #d0a94e;
+  --color-action-primary-foreground: #20231f;
 
   /* Status Tokens */
   --color-status-success: #15803d;
@@ -24,34 +24,36 @@
   --color-status-danger: #b91c1c;
 
   /* Focus & Accessibility */
-  --color-focus-ring: #2563eb;
+  --color-focus-ring: #b48b32;
 
   /* Radii */
-  --radius-control: 0.375rem;
-  --radius-card: 0.625rem;
-  --radius-panel: 0.875rem;
+  --radius-control: 0.5rem;
+  --radius-card: 0.875rem;
+  --radius-panel: 1.25rem;
 
   color-scheme: light dark;
 }
 
-.dark {
-  /* Surface Tokens */
-  --color-surface-canvas: #0f172a;
-  --color-surface-subtle: #0b1120;
-  --color-surface-raised: #1e293b;
+.dark,
+.dark-mode,
+html.dark {
+  /* Surface Tokens (Warm organic dark theme from design #141612) */
+  --color-surface-canvas: #141612;
+  --color-surface-subtle: #20231f;
+  --color-surface-raised: #1d201b;
 
   /* Text Tokens */
-  --color-text-primary: #f8fafc;
-  --color-text-secondary: #cbd5e1;
-  --color-text-muted: #94a3b8;
+  --color-text-primary: #f1efe8;
+  --color-text-secondary: #b5b4aa;
+  --color-text-muted: #aaa99f;
 
   /* Border Tokens */
-  --color-border-default: #334155;
+  --color-border-default: #34362f;
 
   /* Action & Highlight Tokens (Kybern Gold) */
-  --color-action-primary: #eab308;
-  --color-action-primary-hover: #facc15;
-  --color-action-primary-foreground: #0f172a;
+  --color-action-primary: #c39a3b;
+  --color-action-primary-hover: #d0a94e;
+  --color-action-primary-foreground: #20231f;
 
   /* Status Tokens */
   --color-status-success: #4ade80;
@@ -59,7 +61,7 @@
   --color-status-danger: #f87171;
 
   /* Focus & Accessibility */
-  --color-focus-ring: #60a5fa;
+  --color-focus-ring: #b48b32;
 
   color-scheme: dark;
 }

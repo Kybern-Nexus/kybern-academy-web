@@ -22,10 +22,10 @@ export function ThemeScript() {
         const systemDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
         const resolved = storedTheme === "dark" || (!storedTheme && systemDark) || (storedTheme === "system" && systemDark);
         if (resolved) {
-          document.documentElement.classList.add("dark");
+          document.documentElement.classList.add("dark", "dark-mode");
           document.documentElement.style.colorScheme = "dark";
         } else {
-          document.documentElement.classList.remove("dark");
+          document.documentElement.classList.remove("dark", "dark-mode");
           document.documentElement.style.colorScheme = "light";
         }
       } catch (e) {}
@@ -59,11 +59,13 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       const isDark =
         theme === "dark" || (theme === "system" && mediaQuery.matches);
       if (isDark) {
-        root.classList.add("dark");
+        root.classList.add("dark", "dark-mode");
+        if (document.body) document.body.classList.add("dark-mode");
         root.style.colorScheme = "dark";
         setResolvedTheme("dark");
       } else {
-        root.classList.remove("dark");
+        root.classList.remove("dark", "dark-mode");
+        if (document.body) document.body.classList.remove("dark-mode");
         root.style.colorScheme = "light";
         setResolvedTheme("light");
       }

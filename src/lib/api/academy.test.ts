@@ -29,6 +29,11 @@ import {
   getNotificationUnreadCount,
   markNotificationRead,
   markAllNotificationsRead,
+  createCurriculum,
+  submitCurriculum,
+  createClassSession,
+  listClassSessionAttendance,
+  gradeAssignmentSubmission,
 } from "./academy";
 import { getCsrfToken, setCsrfToken, clearCsrfToken } from "@/lib/auth/csrf";
 
@@ -919,6 +924,176 @@ describe("Academy API Client Functions", () => {
 
     const allRes = await markAllNotificationsRead();
     expect(allRes.data.changedCount).toBe(4);
+  });
+
+  it("createCurriculum issues POST to course curricula endpoint", async () => {
+    const mockCurriculum = {
+      data: {
+        id: "cur-1",
+        courseId: "course-1",
+        versionNumber: 1,
+        createdByUserId: "inst-1",
+        status: "draft" as const,
+        createdAt: "2026-10-01T00:00:00Z",
+        updatedAt: "2026-10-01T00:00:00Z",
+      },
+    };
+
+    global.fetch = vi.fn().mockImplementation(async (url, init) => {
+      expect(url).toContain("/v1/academy/courses/course-1/curricula");
+      expect(init.method).toBe("POST");
+      return {
+        ok: true,
+        status: 201,
+        json: async () => mockCurriculum,
+      };
+    });
+
+    const res = await createCurriculum("course-1");
+    expect(res.data.id).toBe("cur-1");
+    expect(res.data.status).toBe("draft");
+  });
+
+  it("submitCurriculum issues POST to curricula submit endpoint", async () => {
+    const mockCurriculum = {
+      data: {
+        id: "cur-1",
+        courseId: "course-1",
+        versionNumber: 1,
+        createdByUserId: "inst-1",
+        status: "in_review" as const,
+        createdAt: "2026-10-01T00:00:00Z",
+        updatedAt: "2026-10-01T00:00:00Z",
+      },
+    };
+
+    global.fetch = vi.fn().mockImplementation(async (url, init) => {
+      expect(url).toContain("/v1/academy/curricula/cur-1/submit");
+      expect(init.method).toBe("POST");
+      return {
+        ok: true,
+        status: 200,
+        json: async () => mockCurriculum,
+      };
+    });
+
+    const res = await submitCurriculum("cur-1");
+    expect(res.data.status).toBe("in_review");
+  });
+
+  it("createClassSession schedules session against curriculum week", async () => {
+    const mockSession = {
+      data: {
+        id: "sess-1",
+        courseId: "course-1",
+        curriculumWeekId: "week-1",
+        title: "Live Concurrency Clinic",
+        meetingUrl: "https://meet.kybernnexus.com/live-1",
+        startsAt: "2026-10-10T18:00:00Z",
+        endsAt: "2026-10-10T20:00:00Z",
+        status: "scheduled" as const,
+        rescheduleCount: 0,
+        createdAt: "2026-10-01T00:00:00Z",
+        updatedAt: "2026-10-01T00:00:00Z",
+        recordings: [],
+      },
+    };
+
+    global.fetch = vi.fn().mockImplementation(async (url, init) => {
+      expect(url).toContain("/v1/academy/courses/course-1/sessions");
+      expect(init.method).toBe("POST");
+      return {
+        ok: true,
+        status: 201,
+        json: async () => mockSession,
+      };
+    });
+
+    const res = await createClassSession("course-1", {
+      curriculumWeekId: "week-1",
+      title: "Live Concurrency Clinic",
+      meetingUrl: "https://meet.kybernnexus.com/live-1",
+      startsAt: "2026-10-10T18:00:00Z",
+      endsAt: "2026-10-10T20:00:00Z",
+    });
+    expect(res.data.title).toBe("Live Concurrency Clinic");
+  });
+
+  it("listClassSessionAttendance retrieves attendance roster", async () => {
+    const mockRoster = {
+      data: [
+        {
+          attendance: {
+            id: "att-1",
+            sessionId: "sess-1",
+            enrollmentId: "enr-1",
+            courseId: "course-1",
+            userId: "user-1",
+            firstJoinedAt: "2026-10-10T17:58:00Z",
+            lastJoinedAt: "2026-10-10T19:55:00Z",
+          },
+          learner: {
+            userId: "user-1",
+            enrollmentId: "enr-1",
+            firstName: "Alice",
+            lastName: "Dev",
+          },
+        },
+      ],
+      meta: { total: 1, limit: 20, offset: 0 },
+    };
+
+    global.fetch = vi.fn().mockImplementation(async (url, init) => {
+      expect(url).toContain("/v1/academy/sessions/sess-1/attendance");
+      expect(init.method).toBe("GET");
+      return {
+        ok: true,
+        status: 200,
+        json: async () => mockRoster,
+      };
+    });
+
+    const res = await listClassSessionAttendance("sess-1");
+    expect(res.data).toHaveLength(1);
+    expect(res.data[0].learner.firstName).toBe("Alice");
+  });
+
+  it("gradeAssignmentSubmission submits score and evaluation feedback", async () => {
+    const mockGraded = {
+      data: {
+        submission: {
+          id: "sub-1",
+          assignmentId: "assign-1",
+          enrollmentId: "enr-1",
+          status: "passed" as const,
+        },
+        grade: {
+          id: "gr-1",
+          submissionId: "sub-1",
+          score: 95,
+          feedback: "Solid architecture and full test coverage.",
+          gradedByUserId: "inst-1",
+          gradedAt: "2026-10-02T10:00:00Z",
+        },
+      },
+    };
+
+    global.fetch = vi.fn().mockImplementation(async (url, init) => {
+      expect(url).toContain("/v1/academy/assignment-submissions/sub-1/grades");
+      expect(init.method).toBe("POST");
+      return {
+        ok: true,
+        status: 201,
+        json: async () => mockGraded,
+      };
+    });
+
+    const res = await gradeAssignmentSubmission("sub-1", {
+      expectedRevisionId: "rev-1",
+      score: 95,
+      feedback: "Solid architecture and full test coverage.",
+    });
+    expect(res.data.grade.score).toBe(95);
   });
 });
 
