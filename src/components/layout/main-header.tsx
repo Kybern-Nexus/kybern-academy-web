@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { ArrowUpRight, Menu, X } from "lucide-react";
 import { ThemeSwitcher } from "@/components/ui/theme-switcher";
 import { HeaderAuth } from "@/components/layout/header-auth";
@@ -18,8 +19,13 @@ export function MainHeader({
   bannerCtaText = "Explore programmes",
   bannerCtaHref = "/#programmes",
 }: MainHeaderProps) {
+  const pathname = usePathname();
   const [mobileMenuOpen, setMobileMenuOpen] = React.useState(false);
   const { isAuthenticated } = useAuth();
+
+  if (pathname?.startsWith("/learn")) {
+    return null;
+  }
 
   return (
     <>
@@ -59,36 +65,36 @@ export function MainHeader({
 
           {/* Desktop Navigation Links */}
           <nav className="hidden items-center gap-6 lg:flex" aria-label="Main navigation">
-            <a
+            <Link
               className="text-xs font-medium text-[#696a62] transition hover:text-[#20231f] dark:text-[#b5b4aa] dark:hover:text-white"
               href="/#programmes"
             >
               Programmes
-            </a>
-            <a
+            </Link>
+            <Link
               className="text-xs font-medium text-[#696a62] transition hover:text-[#20231f] dark:text-[#b5b4aa] dark:hover:text-white"
               href="/#labs"
             >
               Labs
-            </a>
-            <a
+            </Link>
+            <Link
               className="text-xs font-medium text-[#696a62] transition hover:text-[#20231f] dark:text-[#b5b4aa] dark:hover:text-white"
               href="/#approach"
             >
               Our approach
-            </a>
-            <a
+            </Link>
+            <Link
               className="text-xs font-medium text-[#696a62] transition hover:text-[#20231f] dark:text-[#b5b4aa] dark:hover:text-white"
               href="/#alumni"
             >
               Alumni
-            </a>
-            <a
+            </Link>
+            <Link
               className="text-xs font-medium text-[#696a62] transition hover:text-[#20231f] dark:text-[#b5b4aa] dark:hover:text-white"
               href="/#faq"
             >
               FAQs
-            </a>
+            </Link>
           </nav>
 
           {/* Desktop Actions */}
@@ -142,41 +148,41 @@ export function MainHeader({
             className="flex flex-col gap-1 border-t border-[#e9e6df] bg-[#f8f7f4] px-5 py-3 lg:hidden dark:border-[#34362f] dark:bg-[#141612]"
             aria-label="Mobile navigation"
           >
-            <a
+            <Link
               onClick={() => setMobileMenuOpen(false)}
               className="rounded-lg px-3 py-2.5 text-sm hover:bg-white dark:hover:bg-[#1d201b] transition-colors"
               href="/#programmes"
             >
               Programmes
-            </a>
-            <a
+            </Link>
+            <Link
               onClick={() => setMobileMenuOpen(false)}
               className="rounded-lg px-3 py-2.5 text-sm hover:bg-white dark:hover:bg-[#1d201b] transition-colors"
               href="/#labs"
             >
               Labs
-            </a>
-            <a
+            </Link>
+            <Link
               onClick={() => setMobileMenuOpen(false)}
               className="rounded-lg px-3 py-2.5 text-sm hover:bg-white dark:hover:bg-[#1d201b] transition-colors"
               href="/#approach"
             >
               Our approach
-            </a>
-            <a
+            </Link>
+            <Link
               onClick={() => setMobileMenuOpen(false)}
               className="rounded-lg px-3 py-2.5 text-sm hover:bg-white dark:hover:bg-[#1d201b] transition-colors"
               href="/#alumni"
             >
               Alumni
-            </a>
-            <a
+            </Link>
+            <Link
               onClick={() => setMobileMenuOpen(false)}
               className="rounded-lg px-3 py-2.5 text-sm hover:bg-white dark:hover:bg-[#1d201b] transition-colors"
               href="/#faq"
             >
               FAQs
-            </a>
+            </Link>
             <div className="pt-2 border-t border-[#e9e6df] dark:border-[#34362f] flex flex-col gap-2">
               {isAuthenticated ? (
                 <div className="px-3 py-1.5">

@@ -1,7 +1,6 @@
 "use client";
 
 import * as React from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/use-auth";
@@ -12,32 +11,20 @@ import {
   listLabSubmissions,
   reviewLabSubmission,
   selectLabWinner,
-  type Cohort,
-  type Course,
-  type BreakItLab,
   type LabSubmissionRosterEntry,
-  type ReviewLabRequest,
-  type SelectLabWinnerRequest,
 } from "@/lib/api/academy";
 import { InstructorNav } from "@/components/instructor/instructor-nav";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { StatusBadge } from "@/components/ui/status-badge";
 import {
   Bug,
   Award,
   CheckCircle2,
   AlertCircle,
   Clock,
-  ExternalLink,
-  Code2,
-  FileText,
   User,
   X,
   Trophy,
-  Sparkles,
   ShieldAlert,
-  HelpCircle,
 } from "lucide-react";
 import { isKybernApiError } from "@/lib/errors";
 
@@ -84,55 +71,41 @@ export default function InstructorLabsPage() {
     enabled: isAuthenticated,
   });
 
-  React.useEffect(() => {
-    if (cohorts && cohorts.length > 0 && !selectedCohortId) {
-      setSelectedCohortId(cohorts[0].id);
-    }
-  }, [cohorts, selectedCohortId]);
+  const effectiveCohortId = selectedCohortId || cohorts?.[0]?.id || "";
 
   // Query courses in selected cohort
   const { data: courses, isLoading: coursesLoading } = useQuery({
-    queryKey: ["academy", "cohort", selectedCohortId, "courses"],
+    queryKey: ["academy", "cohort", effectiveCohortId, "courses"],
     queryFn: async () => {
-      const res = await listCohortCourses(selectedCohortId);
+      const res = await listCohortCourses(effectiveCohortId);
       return res.data || [];
     },
-    enabled: isAuthenticated && Boolean(selectedCohortId),
+    enabled: isAuthenticated && Boolean(effectiveCohortId),
   });
 
-  React.useEffect(() => {
-    if (courses && courses.length > 0 && !selectedCourseId) {
-      setSelectedCourseId(courses[0].id);
-    }
-  }, [courses, selectedCourseId]);
+  const effectiveCourseId = selectedCourseId || courses?.[0]?.id || "";
 
   // Query Break-It Labs for selected course
   const { data: labs, isLoading: labsLoading } = useQuery({
-    queryKey: ["academy", "course", selectedCourseId, "labs"],
+    queryKey: ["academy", "course", effectiveCourseId, "labs"],
     queryFn: async () => {
-      const res = await listCourseLabs(selectedCourseId);
+      const res = await listCourseLabs(effectiveCourseId);
       return res.data || [];
     },
-    enabled: isAuthenticated && Boolean(selectedCourseId),
+    enabled: isAuthenticated && Boolean(effectiveCourseId),
   });
 
-  // Default to first lab
-  React.useEffect(() => {
-    if (labs && labs.length > 0 && !selectedLabId) {
-      setSelectedLabId(labs[0].id);
-    }
-  }, [labs, selectedLabId]);
-
-  const activeLab = labs?.find((l) => l.id === selectedLabId);
+  const effectiveLabId = selectedLabId || labs?.[0]?.id || "";
+  const activeLab = labs?.find((l) => l.id === effectiveLabId);
 
   // Query student exploit submissions for active lab
   const { data: submissionsData, isLoading: submissionsLoading } = useQuery({
-    queryKey: ["academy", "lab", selectedLabId, "submissions"],
+    queryKey: ["academy", "lab", effectiveLabId, "submissions"],
     queryFn: async () => {
-      const res = await listLabSubmissions(selectedLabId);
+      const res = await listLabSubmissions(effectiveLabId);
       return res.data || [];
     },
-    enabled: isAuthenticated && Boolean(selectedLabId),
+    enabled: isAuthenticated && Boolean(effectiveLabId),
   });
 
   // Mutation: Review Lab Submission
@@ -159,7 +132,7 @@ export default function InstructorLabsPage() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({
-        queryKey: ["academy", "lab", selectedLabId, "submissions"],
+        queryKey: ["academy", "lab", effectiveLabId, "submissions"],
       });
       setReviewingSubmission(null);
       setReviewFeedback("");
@@ -187,7 +160,10 @@ export default function InstructorLabsPage() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({
-        queryKey: ["academy", "lab", selectedLabId, "submissions"],
+        queryKey: ["academy", "lab", effectiveLabId, "submissions"],
+      });
+      queryClient.invalidateQueries({
+        queryKey: ["academy", "course", effectiveCourseId, "labs"],
       });
       setWinnerSubmission(null);
       setWinnerCitation("");
@@ -246,7 +222,7 @@ export default function InstructorLabsPage() {
               Cohort
             </label>
             <select
-              value={selectedCohortId}
+              value={effectiveCohortId}
               onChange={(e) => {
                 setSelectedCohortId(e.target.value);
                 setSelectedCourseId("");
@@ -269,12 +245,12 @@ export default function InstructorLabsPage() {
               Course
             </label>
             <select
-              value={selectedCourseId}
+              value={effectiveCourseId}
               onChange={(e) => {
                 setSelectedCourseId(e.target.value);
                 setSelectedLabId("");
               }}
-              disabled={coursesLoading || !selectedCohortId}
+              disabled={coursesLoading || !effectiveCohortId}
               aria-label="Filter Course"
               className="h-9 px-3 py-1.5 text-xs rounded-control border border-border-default bg-surface-base text-text-primary focus:outline-none focus:ring-2 focus:ring-action-primary/20 min-w-[220px]"
             >
@@ -309,7 +285,7 @@ export default function InstructorLabsPage() {
           ) : (
             <div className="space-y-2">
               {labs.map((lab) => {
-                const isSelected = lab.id === selectedLabId;
+                const isSelected = lab.id === effectiveLabId;
                 return (
                   <button
                     key={lab.id}

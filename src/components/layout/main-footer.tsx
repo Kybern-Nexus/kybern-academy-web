@@ -1,7 +1,15 @@
+"use client";
+
 import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
+import { usePathname } from "next/navigation";
 
 export function MainFooter() {
+  const pathname = usePathname();
+
+  if (pathname?.startsWith("/learn")) {
+    return null;
+  }
   return (
     <footer className="bg-[#20231f] text-white">
       <div className="mx-auto max-w-[1280px] px-5 py-11 sm:px-8">
@@ -30,30 +38,30 @@ export function MainFooter() {
               Explore
             </p>
             <div className="mt-4 space-y-3">
-              <a
+              <Link
                 className="block text-[10px] text-white/70 hover:text-[#e3c875] transition-colors"
                 href="/#programmes"
               >
                 Programmes
-              </a>
-              <a
+              </Link>
+              <Link
                 className="block text-[10px] text-white/70 hover:text-[#e3c875] transition-colors"
                 href="/#labs"
               >
                 Labs
-              </a>
-              <a
+              </Link>
+              <Link
                 className="block text-[10px] text-white/70 hover:text-[#e3c875] transition-colors"
                 href="/#approach"
               >
                 Our approach
-              </a>
-              <a
+              </Link>
+              <Link
                 className="block text-[10px] text-white/70 hover:text-[#e3c875] transition-colors"
                 href="/#alumni"
               >
                 Alumni
-              </a>
+              </Link>
             </div>
           </div>
 

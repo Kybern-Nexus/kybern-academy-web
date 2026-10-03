@@ -19,7 +19,17 @@ import { isKybernApiError } from "@/lib/errors";
 
 export default function AcceptInvitationPage() {
   const router = useRouter();
-  const [token, setToken] = React.useState<string | null>(null);
+  const [token, setToken] = React.useState<string | null>(() => {
+    if (typeof window !== "undefined") {
+      const hash = window.location.hash;
+      if (hash.startsWith("#token=")) {
+        return hash.replace("#token=", "");
+      }
+      const searchParams = new URLSearchParams(window.location.search);
+      return searchParams.get("token");
+    }
+    return null;
+  });
   const [newPassword, setNewPassword] = React.useState("");
   const [confirmPassword, setConfirmPassword] = React.useState("");
   const [showPassword, setShowPassword] = React.useState(false);
@@ -28,18 +38,14 @@ export default function AcceptInvitationPage() {
   const [success, setSuccess] = React.useState(false);
 
   React.useEffect(() => {
-    // Extract token safely from URL hash fragment to prevent referrer / logging leakage
-    const hash = window.location.hash;
-    if (hash.startsWith("#token=")) {
-      setToken(hash.replace("#token=", ""));
-    } else {
-      // Check query param fallback
-      const searchParams = new URLSearchParams(window.location.search);
-      const queryToken = searchParams.get("token");
-      if (queryToken) {
-        setToken(queryToken);
+    const handleHashChange = () => {
+      const hash = window.location.hash;
+      if (hash.startsWith("#token=")) {
+        setToken(hash.replace("#token=", ""));
       }
-    }
+    };
+    window.addEventListener("hashchange", handleHashChange);
+    return () => window.removeEventListener("hashchange", handleHashChange);
   }, []);
 
   async function handleSubmit(e: React.FormEvent) {

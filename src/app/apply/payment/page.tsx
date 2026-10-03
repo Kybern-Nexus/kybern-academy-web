@@ -10,12 +10,11 @@ import {
   getApplicationProgress,
 } from "@/lib/api/academy";
 import { formatCurrency } from "@/lib/format";
-import { isAuthError, KybernApiError } from "@/lib/errors";
+import { isAuthError } from "@/lib/errors";
 import {
   CheckCircle2,
   AlertCircle,
   Loader2,
-  Clock,
   ArrowUpRight,
   PartyPopper,
   MailCheck,
@@ -82,7 +81,6 @@ function PaymentContent() {
   const {
     data: checkoutData,
     isLoading: isCheckoutLoading,
-    error: checkoutError,
     refetch: refetchCheckout,
   } = useQuery({
     queryKey: ["checkout", applicationId],

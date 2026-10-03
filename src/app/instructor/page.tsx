@@ -9,14 +9,10 @@ import {
   listCohorts,
   listCohortCourses,
   listCourseClassSessions,
-  listCourseAssignments,
   listCourseLabs,
-  type Cohort,
-  type Course,
 } from "@/lib/api/academy";
 import { InstructorNav } from "@/components/instructor/instructor-nav";
 import { Button } from "@/components/ui/button";
-import { StatusBadge } from "@/components/ui/status-badge";
 import {
   Layers,
   Calendar,
@@ -27,10 +23,8 @@ import {
   ArrowRight,
   Clock,
   CheckCircle2,
-  AlertCircle,
   Video,
   BookOpen,
-  Award,
   Users,
   ShieldCheck,
   ChevronRight,
@@ -39,7 +33,7 @@ import {
 
 export default function InstructorOverviewPage() {
   const router = useRouter();
-  const { isAuthenticated, isLoading: authLoading, user } = useAuth();
+  const { isAuthenticated, isLoading: authLoading } = useAuth();
 
   const [selectedCohortId, setSelectedCohortId] = React.useState<string>("");
   const [selectedCourseId, setSelectedCourseId] = React.useState<string>("");
@@ -60,61 +54,40 @@ export default function InstructorOverviewPage() {
     enabled: isAuthenticated,
   });
 
-  // Default to first cohort
-  React.useEffect(() => {
-    if (cohorts && cohorts.length > 0 && !selectedCohortId) {
-      setSelectedCohortId(cohorts[0].id);
-    }
-  }, [cohorts, selectedCohortId]);
+  const effectiveCohortId = selectedCohortId || cohorts?.[0]?.id || "";
 
   // Query courses in selected cohort
   const { data: courses, isLoading: coursesLoading } = useQuery({
-    queryKey: ["academy", "cohort", selectedCohortId, "courses"],
+    queryKey: ["academy", "cohort", effectiveCohortId, "courses"],
     queryFn: async () => {
-      const res = await listCohortCourses(selectedCohortId);
+      const res = await listCohortCourses(effectiveCohortId);
       return res.data || [];
     },
-    enabled: isAuthenticated && Boolean(selectedCohortId),
+    enabled: isAuthenticated && Boolean(effectiveCohortId),
   });
 
-  // Default to first course
-  React.useEffect(() => {
-    if (courses && courses.length > 0 && !selectedCourseId) {
-      setSelectedCourseId(courses[0].id);
-    }
-  }, [courses, selectedCourseId]);
+  const effectiveCourseId = selectedCourseId || courses?.[0]?.id || "";
 
-  const activeCohort = cohorts?.find((c) => c.id === selectedCohortId);
-  const activeCourse = courses?.find((c) => c.id === selectedCourseId);
+  const activeCourse = courses?.find((c) => c.id === effectiveCourseId);
 
   // Query upcoming class sessions for selected course
   const { data: sessionsData } = useQuery({
-    queryKey: ["academy", "course", selectedCourseId, "sessions"],
+    queryKey: ["academy", "course", effectiveCourseId, "sessions"],
     queryFn: async () => {
-      const res = await listCourseClassSessions(selectedCourseId);
+      const res = await listCourseClassSessions(effectiveCourseId);
       return res.data || [];
     },
-    enabled: isAuthenticated && Boolean(selectedCourseId),
-  });
-
-  // Query assignments for selected course
-  const { data: assignmentsData } = useQuery({
-    queryKey: ["academy", "course", selectedCourseId, "assignments"],
-    queryFn: async () => {
-      const res = await listCourseAssignments(selectedCourseId);
-      return res.data || [];
-    },
-    enabled: isAuthenticated && Boolean(selectedCourseId),
+    enabled: isAuthenticated && Boolean(effectiveCourseId),
   });
 
   // Query labs for selected course
   const { data: labsData } = useQuery({
-    queryKey: ["academy", "course", selectedCourseId, "labs"],
+    queryKey: ["academy", "course", effectiveCourseId, "labs"],
     queryFn: async () => {
-      const res = await listCourseLabs(selectedCourseId);
+      const res = await listCourseLabs(effectiveCourseId);
       return res.data || [];
     },
-    enabled: isAuthenticated && Boolean(selectedCourseId),
+    enabled: isAuthenticated && Boolean(effectiveCourseId),
   });
 
   const upcomingSessions = (sessionsData || [])
@@ -172,7 +145,7 @@ export default function InstructorOverviewPage() {
                 Select Cohort
               </label>
               <select
-                value={selectedCohortId}
+                value={effectiveCohortId}
                 onChange={(e) => {
                   setSelectedCohortId(e.target.value);
                   setSelectedCourseId("");
@@ -200,9 +173,9 @@ export default function InstructorOverviewPage() {
                 Select Course
               </label>
               <select
-                value={selectedCourseId}
+                value={effectiveCourseId}
                 onChange={(e) => setSelectedCourseId(e.target.value)}
-                disabled={coursesLoading || !selectedCohortId}
+                disabled={coursesLoading || !effectiveCohortId}
                 aria-label="Select Course"
                 className="h-9 px-3 py-1.5 text-xs rounded-control border border-border-default bg-surface-base text-text-primary focus:outline-none focus:ring-2 focus:ring-action-primary/20 min-w-[220px]"
               >

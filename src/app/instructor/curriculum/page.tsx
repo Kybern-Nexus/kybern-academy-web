@@ -1,7 +1,6 @@
 "use client";
 
 import * as React from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/use-auth";
@@ -9,10 +8,8 @@ import {
   listCohorts,
   listCohortCourses,
   createCurriculum,
-  getCurriculumContent,
   replaceCurriculumContent,
   submitCurriculum,
-  type Cohort,
   type Course,
   type CurriculumVersion,
   type CurriculumWeekInput,
@@ -26,14 +23,9 @@ import {
   CheckCircle2,
   AlertCircle,
   FileText,
-  BookOpen,
-  Link2,
   Video,
   Code2,
   Save,
-  Clock,
-  Sparkles,
-  ArrowRight,
   Info,
 } from "lucide-react";
 import { isKybernApiError } from "@/lib/errors";
@@ -41,11 +33,11 @@ import { isKybernApiError } from "@/lib/errors";
 export default function InstructorCurriculumPage() {
   const router = useRouter();
   const queryClient = useQueryClient();
-  const { isAuthenticated, isLoading: authLoading, user } = useAuth();
+  const { isAuthenticated, isLoading: authLoading } = useAuth();
 
   const [selectedCohortId, setSelectedCohortId] = React.useState<string>("");
   const [selectedCourseId, setSelectedCourseId] = React.useState<string>("");
-  const [activeVersion, setActiveVersion] = React.useState<CurriculumVersion | null>(null);
+  const [activeVersionOverride, setActiveVersionOverride] = React.useState<CurriculumVersion | null>(null);
 
   // Editable curriculum weeks state
   const [weeks, setWeeks] = React.useState<CurriculumWeekInput[]>([
@@ -90,7 +82,7 @@ export default function InstructorCurriculumPage() {
   }, [authLoading, isAuthenticated, router]);
 
   // Query cohorts
-  const { data: cohorts, isLoading: cohortsLoading } = useQuery({
+  const { data: cohorts } = useQuery({
     queryKey: ["academy", "cohorts"],
     queryFn: async () => {
       const res = await listCohorts();
@@ -99,48 +91,37 @@ export default function InstructorCurriculumPage() {
     enabled: isAuthenticated,
   });
 
-  // Automatically select first cohort
-  React.useEffect(() => {
-    if (cohorts && cohorts.length > 0 && !selectedCohortId) {
-      setSelectedCohortId(cohorts[0].id);
-    }
-  }, [cohorts, selectedCohortId]);
+  const effectiveCohortId = selectedCohortId || cohorts?.[0]?.id || "";
 
   // Query courses in selected cohort
-  const { data: courses, isLoading: coursesLoading } = useQuery({
-    queryKey: ["academy", "cohort", selectedCohortId, "courses"],
+  const { data: courses } = useQuery({
+    queryKey: ["academy", "cohort", effectiveCohortId, "courses"],
     queryFn: async () => {
-      const res = await listCohortCourses(selectedCohortId);
+      const res = await listCohortCourses(effectiveCohortId);
       return res.data || [];
     },
-    enabled: isAuthenticated && Boolean(selectedCohortId),
+    enabled: isAuthenticated && Boolean(effectiveCohortId),
   });
 
-  // Automatically select first course
-  React.useEffect(() => {
-    if (courses && courses.length > 0 && !selectedCourseId) {
-      setSelectedCourseId(courses[0].id);
-    }
-  }, [courses, selectedCourseId]);
+  const effectiveCourseId = selectedCourseId || courses?.[0]?.id || "";
 
   const selectedCourse: Course | undefined = React.useMemo(() => {
-    return courses?.find((c) => c.id === selectedCourseId);
-  }, [courses, selectedCourseId]);
+    return courses?.find((c) => c.id === effectiveCourseId);
+  }, [courses, effectiveCourseId]);
 
-  // Update active version when course changes
-  React.useEffect(() => {
-    if (selectedCourse?.publishedCurriculumVersionId) {
-      setActiveVersion({
-        id: selectedCourse.publishedCurriculumVersionId,
-        courseId: selectedCourse.id,
-        versionNumber: 1,
-        createdByUserId: selectedCourse.leadInstructorAssignmentId,
-        status: "approved",
-        createdAt: selectedCourse.createdAt,
-        updatedAt: selectedCourse.updatedAt,
-      });
-    }
-  }, [selectedCourse]);
+  const activeVersion: CurriculumVersion | null =
+    activeVersionOverride ??
+    (selectedCourse?.publishedCurriculumVersionId
+      ? {
+          id: selectedCourse.publishedCurriculumVersionId,
+          courseId: selectedCourse.id,
+          versionNumber: 1,
+          createdByUserId: selectedCourse.leadInstructorAssignmentId,
+          status: "approved",
+          createdAt: selectedCourse.createdAt,
+          updatedAt: selectedCourse.updatedAt,
+        }
+      : null);
 
   // Create Draft Curriculum Version Mutation
   const createCurriculumMutation = useMutation({
@@ -148,7 +129,7 @@ export default function InstructorCurriculumPage() {
       return await createCurriculum(courseId);
     },
     onSuccess: (res) => {
-      setActiveVersion(res.data);
+      setActiveVersionOverride(res.data);
       setFeedbackSuccess("Draft curriculum version initialized successfully.");
       setFeedbackError(null);
     },
@@ -177,7 +158,7 @@ export default function InstructorCurriculumPage() {
       setFeedbackSuccess("Curriculum schedule and learning materials saved.");
       setFeedbackError(null);
       if (activeVersion) {
-        setActiveVersion({
+        setActiveVersionOverride({
           ...activeVersion,
           updatedAt: new Date().toISOString(),
         });
@@ -196,13 +177,13 @@ export default function InstructorCurriculumPage() {
       return await submitCurriculum(versionId);
     },
     onSuccess: (res) => {
-      setActiveVersion(res.data);
+      setActiveVersionOverride(res.data);
       setFeedbackSuccess(
         "Curriculum successfully submitted to administrator for quality review. Status is now In Review."
       );
       setFeedbackError(null);
       queryClient.invalidateQueries({
-        queryKey: ["academy", "cohort", selectedCohortId, "courses"],
+        queryKey: ["academy", "cohort", effectiveCohortId, "courses"],
       });
     },
     onError: (err) => {
@@ -282,11 +263,11 @@ export default function InstructorCurriculumPage() {
           </label>
           <select
             className="w-full rounded-control border border-border-default bg-surface-base px-3 py-2 text-sm text-text-primary focus:outline-none focus:ring-2 focus:ring-action-primary/20"
-            value={selectedCohortId}
+            value={effectiveCohortId}
             onChange={(e) => {
               setSelectedCohortId(e.target.value);
               setSelectedCourseId("");
-              setActiveVersion(null);
+              setActiveVersionOverride(null);
             }}
           >
             {cohorts?.map((c) => (
@@ -303,10 +284,10 @@ export default function InstructorCurriculumPage() {
           </label>
           <select
             className="w-full rounded-control border border-border-default bg-surface-base px-3 py-2 text-sm text-text-primary focus:outline-none focus:ring-2 focus:ring-action-primary/20"
-            value={selectedCourseId}
+            value={effectiveCourseId}
             onChange={(e) => {
               setSelectedCourseId(e.target.value);
-              setActiveVersion(null);
+              setActiveVersionOverride(null);
             }}
             disabled={!courses || courses.length === 0}
           >
@@ -371,8 +352,8 @@ export default function InstructorCurriculumPage() {
               <Button
                 variant="primary"
                 size="sm"
-                onClick={() => createCurriculumMutation.mutate(selectedCourse.id)}
-                disabled={createCurriculumMutation.isPending}
+                onClick={() => selectedCourse && createCurriculumMutation.mutate(selectedCourse.id)}
+                disabled={!selectedCourse || createCurriculumMutation.isPending}
                 className="gap-2"
               >
                 <Plus className="h-4 w-4" />

@@ -1,7 +1,6 @@
 "use client";
 
 import * as React from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/use-auth";
@@ -15,9 +14,7 @@ import {
   publishSessionRecording,
   listClassSessionAttendance,
   getPublishedCourseCurriculum,
-  type Course,
   type ClassSession,
-  type AttendanceRosterEntry,
   type CreateClassSessionRequest,
 } from "@/lib/api/academy";
 import { InstructorNav } from "@/components/instructor/instructor-nav";
@@ -35,7 +32,6 @@ import {
   Edit3,
   XCircle,
   Film,
-  History,
 } from "lucide-react";
 import { isKybernApiError } from "@/lib/errors";
 
@@ -62,10 +58,10 @@ export default function InstructorSessionsPage() {
   const [newTitle, setNewTitle] = React.useState("");
   const [newMeetingUrl, setNewMeetingUrl] = React.useState("");
   const [newWeekId, setNewWeekId] = React.useState("");
-  const [newStartsAt, setNewStartsAt] = React.useState(
+  const [newStartsAt, setNewStartsAt] = React.useState(() =>
     new Date(Date.now() + 86400000).toISOString().slice(0, 16)
   );
-  const [newEndsAt, setNewEndsAt] = React.useState(
+  const [newEndsAt, setNewEndsAt] = React.useState(() =>
     new Date(Date.now() + 86400000 + 7200000).toISOString().slice(0, 16)
   );
 
@@ -93,50 +89,42 @@ export default function InstructorSessionsPage() {
     enabled: isAuthenticated,
   });
 
-  React.useEffect(() => {
-    if (cohorts && cohorts.length > 0 && !selectedCohortId) {
-      setSelectedCohortId(cohorts[0].id);
-    }
-  }, [cohorts, selectedCohortId]);
+  const effectiveCohortId = selectedCohortId || cohorts?.[0]?.id || "";
 
   // Query courses
   const { data: courses } = useQuery({
-    queryKey: ["academy", "cohort", selectedCohortId, "courses"],
+    queryKey: ["academy", "cohort", effectiveCohortId, "courses"],
     queryFn: async () => {
-      const res = await listCohortCourses(selectedCohortId);
+      const res = await listCohortCourses(effectiveCohortId);
       return res.data || [];
     },
-    enabled: isAuthenticated && Boolean(selectedCohortId),
+    enabled: isAuthenticated && Boolean(effectiveCohortId),
   });
 
-  React.useEffect(() => {
-    if (courses && courses.length > 0 && !selectedCourseId) {
-      setSelectedCourseId(courses[0].id);
-    }
-  }, [courses, selectedCourseId]);
+  const effectiveCourseId = selectedCourseId || courses?.[0]?.id || "";
 
   // Query sessions for selected course
   const { data: sessions, isLoading: sessionsLoading } = useQuery({
-    queryKey: ["academy", "course", selectedCourseId, "sessions"],
+    queryKey: ["academy", "course", effectiveCourseId, "sessions"],
     queryFn: async () => {
-      const res = await listCourseClassSessions(selectedCourseId);
+      const res = await listCourseClassSessions(effectiveCourseId);
       return res.data || [];
     },
-    enabled: isAuthenticated && Boolean(selectedCourseId),
+    enabled: isAuthenticated && Boolean(effectiveCourseId),
   });
 
   // Query published curriculum weeks for session scheduling
   const { data: publishedCurriculum } = useQuery({
-    queryKey: ["academy", "course", selectedCourseId, "curriculum", "published"],
+    queryKey: ["academy", "course", effectiveCourseId, "curriculum", "published"],
     queryFn: async () => {
       try {
-        const res = await getPublishedCourseCurriculum(selectedCourseId);
+        const res = await getPublishedCourseCurriculum(effectiveCourseId);
         return res.data;
       } catch {
         return null;
       }
     },
-    enabled: isAuthenticated && Boolean(selectedCourseId),
+    enabled: isAuthenticated && Boolean(effectiveCourseId),
   });
 
   // Attendance roster query
@@ -153,14 +141,14 @@ export default function InstructorSessionsPage() {
   // Create Session Mutation
   const createSessionMutation = useMutation({
     mutationFn: async (payload: CreateClassSessionRequest) => {
-      return await createClassSession(selectedCourseId, payload);
+      return await createClassSession(effectiveCourseId, payload);
     },
     onSuccess: () => {
       setFeedbackSuccess("Class session scheduled successfully.");
       setScheduleModalOpen(false);
       resetScheduleForm();
       queryClient.invalidateQueries({
-        queryKey: ["academy", "course", selectedCourseId, "sessions"],
+        queryKey: ["academy", "course", effectiveCourseId, "sessions"],
       });
     },
     onError: (err) => {
@@ -196,7 +184,7 @@ export default function InstructorSessionsPage() {
       setFeedbackSuccess("Class session rescheduled.");
       setRescheduleModalSession(null);
       queryClient.invalidateQueries({
-        queryKey: ["academy", "course", selectedCourseId, "sessions"],
+        queryKey: ["academy", "course", effectiveCourseId, "sessions"],
       });
     },
     onError: (err) => {
@@ -226,7 +214,7 @@ export default function InstructorSessionsPage() {
       setFeedbackSuccess("Class session cancelled.");
       setCancelModalSession(null);
       queryClient.invalidateQueries({
-        queryKey: ["academy", "course", selectedCourseId, "sessions"],
+        queryKey: ["academy", "course", effectiveCourseId, "sessions"],
       });
     },
     onError: (err) => {
@@ -259,7 +247,7 @@ export default function InstructorSessionsPage() {
       setFeedbackSuccess("Session recording published for learners.");
       setRecordingModalSession(null);
       queryClient.invalidateQueries({
-        queryKey: ["academy", "course", selectedCourseId, "sessions"],
+        queryKey: ["academy", "course", effectiveCourseId, "sessions"],
       });
     },
     onError: (err) => {
@@ -352,7 +340,7 @@ export default function InstructorSessionsPage() {
           </label>
           <select
             className="w-full rounded-control border border-border-default bg-surface-base px-3 py-2 text-sm text-text-primary focus:outline-none focus:ring-2 focus:ring-action-primary/20"
-            value={selectedCohortId}
+            value={effectiveCohortId}
             onChange={(e) => {
               setSelectedCohortId(e.target.value);
               setSelectedCourseId("");
@@ -372,7 +360,7 @@ export default function InstructorSessionsPage() {
           </label>
           <select
             className="w-full rounded-control border border-border-default bg-surface-base px-3 py-2 text-sm text-text-primary focus:outline-none focus:ring-2 focus:ring-action-primary/20"
-            value={selectedCourseId}
+            value={effectiveCourseId}
             onChange={(e) => setSelectedCourseId(e.target.value)}
             disabled={!courses || courses.length === 0}
           >

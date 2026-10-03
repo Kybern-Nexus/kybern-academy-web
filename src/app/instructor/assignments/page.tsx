@@ -1,7 +1,6 @@
 "use client";
 
 import * as React from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/use-auth";
@@ -13,16 +12,12 @@ import {
   listAssignmentSubmissions,
   gradeAssignmentSubmission,
   getPublishedCourseCurriculum,
-  type Cohort,
-  type Course,
-  type Assignment,
   type AssignmentSubmissionRosterEntry,
   type AssignmentDraftRequest,
 } from "@/lib/api/academy";
 import { InstructorNav } from "@/components/instructor/instructor-nav";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { StatusBadge } from "@/components/ui/status-badge";
 import {
   ClipboardCheck,
   Plus,
@@ -32,11 +27,8 @@ import {
   Award,
   ExternalLink,
   Code2,
-  FileText,
   User,
   X,
-  Search,
-  BookOpen,
 } from "lucide-react";
 import { isKybernApiError } from "@/lib/errors";
 
@@ -65,7 +57,7 @@ export default function InstructorAssignmentsPage() {
   const [passingScore, setPassingScore] = React.useState<number>(70);
   const [repositoryRequired, setRepositoryRequired] = React.useState<boolean>(true);
   const [filesAllowed, setFilesAllowed] = React.useState<boolean>(false);
-  const [maximumFiles, setMaximumFiles] = React.useState<number>(0);
+  const [maximumFiles] = React.useState<number>(0);
 
   // Form states for grading
   const [gradeScore, setGradeScore] = React.useState<number>(85);
@@ -90,85 +82,64 @@ export default function InstructorAssignmentsPage() {
     enabled: isAuthenticated,
   });
 
-  React.useEffect(() => {
-    if (cohorts && cohorts.length > 0 && !selectedCohortId) {
-      setSelectedCohortId(cohorts[0].id);
-    }
-  }, [cohorts, selectedCohortId]);
+  const effectiveCohortId = selectedCohortId || cohorts?.[0]?.id || "";
 
   // Query courses in selected cohort
   const { data: courses, isLoading: coursesLoading } = useQuery({
-    queryKey: ["academy", "cohort", selectedCohortId, "courses"],
+    queryKey: ["academy", "cohort", effectiveCohortId, "courses"],
     queryFn: async () => {
-      const res = await listCohortCourses(selectedCohortId);
+      const res = await listCohortCourses(effectiveCohortId);
       return res.data || [];
     },
-    enabled: isAuthenticated && Boolean(selectedCohortId),
+    enabled: isAuthenticated && Boolean(effectiveCohortId),
   });
 
-  React.useEffect(() => {
-    if (courses && courses.length > 0 && !selectedCourseId) {
-      setSelectedCourseId(courses[0].id);
-    }
-  }, [courses, selectedCourseId]);
+  const effectiveCourseId = selectedCourseId || courses?.[0]?.id || "";
 
   // Query published curriculum to select week
   const { data: publishedCurriculum } = useQuery({
-    queryKey: ["academy", "course", selectedCourseId, "curriculum"],
+    queryKey: ["academy", "course", effectiveCourseId, "curriculum"],
     queryFn: async () => {
-      const res = await getPublishedCourseCurriculum(selectedCourseId);
+      const res = await getPublishedCourseCurriculum(effectiveCourseId);
       return res.data;
     },
-    enabled: isAuthenticated && Boolean(selectedCourseId),
+    enabled: isAuthenticated && Boolean(effectiveCourseId),
   });
 
-  React.useEffect(() => {
-    if (
-      publishedCurriculum?.weeks &&
-      publishedCurriculum.weeks.length > 0 &&
-      !targetWeekId
-    ) {
-      setTargetWeekId(publishedCurriculum.weeks[0].id);
-    }
-  }, [publishedCurriculum, targetWeekId]);
+  const effectiveTargetWeekId =
+    targetWeekId || (publishedCurriculum?.weeks && publishedCurriculum.weeks.length > 0 ? publishedCurriculum.weeks[0].id : "");
 
   // Query assignments for selected course
   const { data: assignments, isLoading: assignmentsLoading } = useQuery({
-    queryKey: ["academy", "course", selectedCourseId, "assignments"],
+    queryKey: ["academy", "course", effectiveCourseId, "assignments"],
     queryFn: async () => {
-      const res = await listCourseAssignments(selectedCourseId);
+      const res = await listCourseAssignments(effectiveCourseId);
       return res.data || [];
     },
-    enabled: isAuthenticated && Boolean(selectedCourseId),
+    enabled: isAuthenticated && Boolean(effectiveCourseId),
   });
 
-  // Default to first assignment
-  React.useEffect(() => {
-    if (assignments && assignments.length > 0 && !selectedAssignmentId) {
-      setSelectedAssignmentId(assignments[0].id);
-    }
-  }, [assignments, selectedAssignmentId]);
-
-  const activeAssignment = assignments?.find((a) => a.id === selectedAssignmentId);
+  const effectiveAssignmentId = selectedAssignmentId || assignments?.[0]?.id || "";
+  const activeAssignment = assignments?.find((a) => a.id === effectiveAssignmentId);
 
   // Query submissions for selected assignment
   const { data: submissionsData, isLoading: submissionsLoading } = useQuery({
-    queryKey: ["academy", "assignment", selectedAssignmentId, "submissions"],
+    queryKey: ["academy", "assignment", effectiveAssignmentId, "submissions"],
     queryFn: async () => {
-      const res = await listAssignmentSubmissions(selectedAssignmentId);
+      const res = await listAssignmentSubmissions(effectiveAssignmentId);
       return res.data || [];
     },
-    enabled: isAuthenticated && Boolean(selectedAssignmentId),
+    enabled: isAuthenticated && Boolean(effectiveAssignmentId),
   });
 
   // Mutation: Create Assignment
   const createAssignmentMutation = useMutation({
     mutationFn: async (payload: AssignmentDraftRequest) => {
-      return await createAssignment(selectedCourseId, targetWeekId, payload);
+      return await createAssignment(effectiveCourseId, effectiveTargetWeekId, payload);
     },
     onSuccess: (data) => {
       queryClient.invalidateQueries({
-        queryKey: ["academy", "course", selectedCourseId, "assignments"],
+        queryKey: ["academy", "course", effectiveCourseId, "assignments"],
       });
       setIsCreateModalOpen(false);
       setAssignmentTitle("");
@@ -209,7 +180,7 @@ export default function InstructorAssignmentsPage() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({
-        queryKey: ["academy", "assignment", selectedAssignmentId, "submissions"],
+        queryKey: ["academy", "assignment", effectiveAssignmentId, "submissions"],
       });
       setGradingSubmission(null);
       setGradeFeedback("");
@@ -287,7 +258,7 @@ export default function InstructorAssignmentsPage() {
               Cohort
             </label>
             <select
-              value={selectedCohortId}
+              value={effectiveCohortId}
               onChange={(e) => {
                 setSelectedCohortId(e.target.value);
                 setSelectedCourseId("");
@@ -310,12 +281,12 @@ export default function InstructorAssignmentsPage() {
               Course
             </label>
             <select
-              value={selectedCourseId}
+              value={effectiveCourseId}
               onChange={(e) => {
                 setSelectedCourseId(e.target.value);
                 setSelectedAssignmentId("");
               }}
-              disabled={coursesLoading || !selectedCohortId}
+              disabled={coursesLoading || !effectiveCohortId}
               aria-label="Filter Course"
               className="h-9 px-3 py-1.5 text-xs rounded-control border border-border-default bg-surface-base text-text-primary focus:outline-none focus:ring-2 focus:ring-action-primary/20 min-w-[220px]"
             >
@@ -352,7 +323,7 @@ export default function InstructorAssignmentsPage() {
           ) : (
             <div className="space-y-2">
               {assignments.map((assignment) => {
-                const isSelected = assignment.id === selectedAssignmentId;
+                const isSelected = assignment.id === effectiveAssignmentId;
                 return (
                   <button
                     key={assignment.id}
@@ -567,7 +538,7 @@ export default function InstructorAssignmentsPage() {
                 </label>
                 {publishedCurriculum?.weeks && publishedCurriculum.weeks.length > 0 ? (
                   <select
-                    value={targetWeekId}
+                    value={effectiveTargetWeekId}
                     onChange={(e: React.ChangeEvent<HTMLSelectElement>) =>
                       setTargetWeekId(e.target.value)
                     }
@@ -584,7 +555,7 @@ export default function InstructorAssignmentsPage() {
                 ) : (
                   <Input
                     placeholder="Week UUID (e.g. w0000000-...)"
-                    value={targetWeekId}
+                    value={effectiveTargetWeekId}
                     onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
                       setTargetWeekId(e.target.value)
                     }

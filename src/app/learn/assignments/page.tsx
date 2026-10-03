@@ -25,7 +25,6 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import {
-  FileCheck2,
   Calendar,
   ExternalLink,
   GitBranch,
@@ -35,14 +34,11 @@ import {
   ChevronUp,
   Send,
   Award,
-  BookOpen,
   ArrowLeft,
   UploadCloud,
   FileText,
   Image as ImageIcon,
   X,
-  ShieldCheck,
-  Check,
 } from "lucide-react";
 import { formatDate } from "@/lib/format";
 
@@ -269,7 +265,7 @@ export default function LearnerAssignmentsPage() {
   const queryClient = useQueryClient();
   const { isAuthenticated, isLoading: isAuthLoading } = useAuth();
 
-  const [activeCourseId, setActiveCourseId] = useState<string | null>(null);
+  const [activeCourseId] = useState<string | null>(null);
   const [selectedAssignment, setSelectedAssignment] = useState<Assignment | null>(null);
   const [repositoryUrl, setRepositoryUrl] = useState("");
   const [comment, setComment] = useState("");

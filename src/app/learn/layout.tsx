@@ -49,12 +49,7 @@ const accountNavItems: NavItem[] = [
   { name: "Notifications", href: "/learn/notifications", icon: Bell },
 ];
 
-const sampleWeeks = [
-  { num: "01", title: "Core System Architecture & Concurrency" },
-  { num: "02", title: "PostgreSQL Indexing & Storage Engines" },
-  { num: "03", title: "Reliable Service Boundaries" },
-  { num: "04", title: "Cloud Native Workloads" },
-];
+import { COURSE_WEEKS } from "@/lib/academy-weeks";
 
 export default function LearnerLayout({
   children,
@@ -64,12 +59,17 @@ export default function LearnerLayout({
   const pathname = usePathname();
   const router = useRouter();
   const { user, isAuthenticated, logout } = useAuth();
-  const { theme, resolvedTheme, setTheme } = useTheme();
+  const { resolvedTheme, setTheme } = useTheme();
 
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [searchToast, setSearchToast] = useState<string | null>(null);
+
+  const showFeedback = (msg: string) => {
+    setSearchToast(msg);
+    setTimeout(() => setSearchToast(null), 2500);
+  };
 
   const { data: enrollmentsData } = useQuery({
     queryKey: ["enrollments", "me"],
@@ -108,11 +108,6 @@ export default function LearnerLayout({
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, []);
-
-  const showFeedback = (msg: string) => {
-    setSearchToast(msg);
-    setTimeout(() => setSearchToast(null), 2500);
-  };
 
   // Derive page crumb
   const getCrumbTitle = () => {
@@ -240,21 +235,26 @@ export default function LearnerLayout({
                 <span className="grid h-4 w-4 place-items-center rounded bg-[#f0eee8] dark:bg-[#292b24] text-[8px] font-bold text-[#77776f] dark:text-[#aaa99f]">
                   ✦
                 </span>
-                <span className="flex-1 truncate">12-week course path</span>
+                <span className="flex-1 truncate">All weeks (12)</span>
                 <ArrowUpRight className="h-3 w-3 opacity-60" />
               </Link>
-              {sampleWeeks.map((w) => (
-                <Link
-                  key={w.num}
-                  href={`/learn/courses${activeEnrollment ? `/${activeEnrollment.courseId}` : ""}`}
-                  className="week-nav-link flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-[10px] font-medium text-[#696a62] hover:bg-[#f0eee8] dark:text-[#b5b4aa] dark:hover:bg-[#23251f]"
-                >
-                  <span className="grid h-4 w-4 place-items-center rounded bg-[#f0eee8] dark:bg-[#292b24] text-[8px] font-bold text-[#77776f] dark:text-[#aaa99f]">
-                    {w.num}
-                  </span>
-                  <span className="flex-1 truncate">{w.title}</span>
-                </Link>
-              ))}
+              {COURSE_WEEKS.map((w) => {
+                const weekNum = String(w.weekNumber).padStart(2, "0");
+                const targetCourseId = activeEnrollment?.courseId || "course-123";
+                return (
+                  <Link
+                    key={w.weekNumber}
+                    href={`/learn/courses/${targetCourseId}?week=${w.weekNumber}`}
+                    onClick={() => setSidebarOpen(false)}
+                    className="week-nav-link flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-[10px] font-medium text-[#696a62] hover:bg-[#f0eee8] dark:text-[#b5b4aa] dark:hover:bg-[#23251f]"
+                  >
+                    <span className="grid h-4 w-4 place-items-center rounded bg-[#f0eee8] dark:bg-[#292b24] text-[8px] font-bold text-[#77776f] dark:text-[#aaa99f]">
+                      {weekNum}
+                    </span>
+                    <span className="flex-1 truncate">{w.title}</span>
+                  </Link>
+                );
+              })}
             </nav>
           </div>
 
@@ -499,7 +499,23 @@ export default function LearnerLayout({
         </header>
 
         {/* Page Children Content */}
-        <main>{children}</main>
+        <main className="min-h-[calc(100vh-72px)] flex flex-col justify-between">
+          <div className="flex-1">{children}</div>
+
+          {/* Student Portal Clean Footer */}
+          <footer className="mx-auto w-full max-w-[1440px] px-4 sm:px-7 mt-9 flex flex-col gap-2 border-t border-[#e8e5de] dark:border-[#34362f] py-4 text-[8px] text-[#96958d] dark:text-[#85847b] sm:flex-row sm:items-center sm:justify-between">
+            <span>Kybern Academy · Learn with purpose.</span>
+            <span className="flex items-center gap-3">
+              <a href="mailto:academy@kybern.io" className="hover:text-[#505148] dark:hover:text-[#eeeDE7] transition-colors">
+                Support
+              </a>
+              <a href="/privacy" className="hover:text-[#505148] dark:hover:text-[#eeeDE7] transition-colors">
+                Privacy
+              </a>
+              <span>Sample data for preview</span>
+            </span>
+          </footer>
+        </main>
       </div>
 
       {/* Floating Feedback Toast */}

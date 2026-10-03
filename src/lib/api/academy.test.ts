@@ -30,12 +30,9 @@ import {
   markNotificationRead,
   markAllNotificationsRead,
   createCurriculum,
-  replaceCurriculumContent,
   submitCurriculum,
   createClassSession,
   listClassSessionAttendance,
-  createAssignment,
-  listAssignmentSubmissions,
   gradeAssignmentSubmission,
 } from "./academy";
 import { getCsrfToken, setCsrfToken, clearCsrfToken } from "@/lib/auth/csrf";

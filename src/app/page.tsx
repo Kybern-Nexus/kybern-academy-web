@@ -274,7 +274,7 @@ export default function HomePage() {
   });
 
   // Fetch live courses for each open cohort
-  const { data: liveCoursesData, isLoading: isLoadingCourses } = useQuery({
+  const { data: liveCoursesData } = useQuery({
     queryKey: [
       "open-cohort-courses-all",
       cohortsRes?.data?.map((c) => c.id).join(",") || "empty",
