@@ -2,18 +2,22 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { PageHeader } from "@/components/ui/page-header";
-import { Field, Label, Input } from "@/components/ui/field";
-import { Button } from "@/components/ui/button";
-import { StatusBadge } from "@/components/ui/status-badge";
 import { requestApplicationAccess } from "@/lib/api/academy";
-import { Mail, CheckCircle2, ShieldCheck, ArrowRight } from "lucide-react";
+import {
+  Mail,
+  MailCheck,
+  Send,
+  ShieldCheck,
+  ArrowRight,
+  Loader2,
+} from "lucide-react";
 
 export default function ApplyPage() {
   const [email, setEmail] = React.useState("");
   const [isLoading, setIsLoading] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [submitted, setSubmitted] = React.useState(false);
+  const [resendStatus, setResendStatus] = React.useState<string | null>(null);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -24,6 +28,7 @@ export default function ApplyPage() {
 
     setIsLoading(true);
     setError(null);
+    setResendStatus(null);
 
     try {
       await requestApplicationAccess(email);
@@ -37,113 +42,176 @@ export default function ApplyPage() {
     }
   };
 
+  const handleResend = async () => {
+    if (!email) return;
+    setIsLoading(true);
+    setResendStatus(null);
+    try {
+      await requestApplicationAccess(email);
+      setResendStatus("A fresh secure link has been sent to your email.");
+    } catch {
+      setResendStatus("Unable to resend at this moment. Please try again shortly.");
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
   return (
-    <div className="mx-auto max-w-2xl px-4 sm:px-6 lg:px-8 py-12 md:py-20">
-      <PageHeader
-        title="Kybern Academy Admissions"
-        description="Begin or resume your cohort application. We authenticate via secure magic link."
-        breadcrumbs={
-          <div className="flex items-center gap-2 text-xs text-text-muted">
-            <Link href="/" className="hover:text-text-primary">
-              Home
-            </Link>
-            <span>/</span>
-            <span className="text-text-secondary">Apply</span>
-          </div>
-        }
-      />
-
-      <div className="mt-8 rounded-card border border-border-default bg-surface-raised p-6 sm:p-8 shadow-xs">
-        {submitted ? (
-          <div className="space-y-6 text-center py-4">
-            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-status-success/10 text-status-success">
-              <CheckCircle2 className="h-6 w-6" aria-hidden="true" />
-            </div>
-
-            <div className="space-y-2">
-              <h2 className="text-xl font-bold tracking-tight text-text-primary">
-                Check your inbox
-              </h2>
-              {/* Playbook non-enumerating copy rule */}
-              <p className="text-sm text-text-secondary max-w-md mx-auto leading-relaxed">
-                We sent a secure access link if this email can be used. Click the link in your email to proceed with your application.
-              </p>
-            </div>
-
-            <div className="pt-4 border-t border-border-default flex flex-col items-center gap-3">
-              <p className="text-xs text-text-muted">
-                Didn&apos;t receive the email? Check your spam folder or try again in a few minutes.
-              </p>
-              <Button
-                variant="quiet"
-                size="sm"
-                onClick={() => {
-                  setSubmitted(false);
-                  setEmail("");
-                }}
-              >
-                Use another email address
-              </Button>
-            </div>
-          </div>
-        ) : (
-          <form onSubmit={handleSubmit} className="space-y-6" noValidate>
-            <div className="space-y-2">
-              <div className="flex items-center gap-2">
-                <StatusBadge status="brand" size="sm">
-                  <ShieldCheck className="h-3 w-3 mr-1" aria-hidden="true" />
-                  Passwordless & Encrypted
-                </StatusBadge>
-              </div>
-              <h2 className="text-lg font-bold text-text-primary">
-                Enter your email address
-              </h2>
-              <p className="text-xs text-text-secondary leading-relaxed">
-                We will email you a one-time sign-in link to start a new application or resume your saved draft.
-              </p>
-            </div>
-
-            <Field error={error || undefined} required>
-              <Label>Primary Email Address</Label>
-              <div className="relative">
-                <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-text-muted">
-                  <Mail className="h-4 w-4" aria-hidden="true" />
-                </div>
-                <Input
-                  type="email"
-                  value={email}
-                  onChange={(e) => {
-                    setEmail(e.target.value);
-                    if (error) setError(null);
-                  }}
-                  placeholder="engineer@domain.com"
-                  className="pl-9"
-                  autoComplete="email"
-                  autoFocus
-                  required
-                />
-              </div>
-            </Field>
-
-            <div className="pt-2">
-              <Button
-                type="submit"
-                variant="primary"
-                size="lg"
-                className="w-full"
-                isLoading={isLoading}
-                loadingText="Sending link..."
-              >
-                <span>Continue to Application</span>
-                <ArrowRight className="h-4 w-4 ml-1" aria-hidden="true" />
-              </Button>
-            </div>
-
-            <p className="text-xs text-text-muted text-center">
-              By continuing, you agree to the Kybern Academy Terms of Admission and Privacy Policy.
+    <div className="min-h-[calc(100vh-10rem)] py-10 sm:py-16">
+      <div className="mx-auto max-w-[1440px] px-4 sm:px-7">
+        {/* Navigation Breadcrumb / Top Bar */}
+        <div className="mb-6 flex items-center justify-between">
+          <div>
+            <p className="text-[10px] font-bold uppercase tracking-[.14em] text-[#9a792d]">
+              {submitted ? "Secure Access · Email Sent" : "Admissions · Secure Access"}
             </p>
-          </form>
-        )}
+            <h1 className="brand mt-1 text-[24px] font-bold tracking-[-.04em] text-[#20231f] dark:text-[#f1efe8] sm:text-[29px]">
+              {submitted ? "Check your inbox" : "Start or resume your application"}
+            </h1>
+          </div>
+          <span className="rounded-full border border-border-default bg-surface-raised px-3 py-1.5 text-[10px] font-semibold text-text-secondary">
+            {submitted ? "Step 2 · Email sent" : "Step 1 · Secure access"}
+          </span>
+        </div>
+
+        {/* Content Box */}
+        <section className="panel mx-auto max-w-[620px] rounded-2xl border border-border-default bg-surface-raised p-6 shadow-[0_1px_2px_rgba(0,0,0,.03)] sm:p-9">
+          {submitted ? (
+            <div className="mx-auto max-w-[520px] py-4 text-center">
+              <div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-[#f2eee2] text-[#92752f] dark:bg-[#302b1d] dark:text-[#c39a3b]">
+                <Send className="h-6 w-6" aria-hidden="true" />
+              </div>
+
+              <p className="mt-5 text-[10px] font-bold uppercase tracking-[.14em] text-[#9a792d]">
+                One small step
+              </p>
+              <h2 className="brand mt-2 text-2xl font-bold tracking-tight text-[#20231f] dark:text-[#f1efe8]">
+                Your link is on its way.
+              </h2>
+              <p className="muted mx-auto mt-3 max-w-sm text-xs leading-5 text-text-secondary">
+                If <strong className="font-semibold text-text-primary">{email}</strong> can be used for Academy access, a secure link will arrive shortly. It’s valid for 24 hours.
+              </p>
+
+              <div className="mx-auto mt-6 max-w-sm rounded-xl border border-border-default bg-surface-subtle/50 p-4 text-left">
+                <div className="flex items-center gap-3">
+                  <Mail className="h-4 w-4 shrink-0 text-text-muted" aria-hidden="true" />
+                  <div>
+                    <p className="text-xs font-semibold text-text-primary">
+                      Look for “Continue your Kybern Academy application”
+                    </p>
+                    <p className="mt-1 text-[11px] text-text-muted">
+                      Check spam or promotions if it’s not in your inbox.
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              {resendStatus && (
+                <div className="mt-4 text-xs font-medium text-[#9a792d]" role="status">
+                  {resendStatus}
+                </div>
+              )}
+
+              <div className="mt-6 flex flex-col items-center gap-3">
+                <button
+                  type="button"
+                  onClick={handleResend}
+                  disabled={isLoading}
+                  className="text-xs font-semibold text-[#8e712d] underline underline-offset-2 hover:text-[#b48b32] disabled:opacity-50"
+                >
+                  {isLoading ? "Sending new link..." : "Resend link"}
+                </button>
+                <p className="text-xs text-text-muted">
+                  Wrong address?{" "}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSubmitted(false);
+                      setResendStatus(null);
+                    }}
+                    className="font-semibold text-text-primary underline hover:text-[#c39a3b]"
+                  >
+                    Go back and edit it
+                  </button>
+                </p>
+              </div>
+            </div>
+          ) : (
+            <div className="mx-auto max-w-[560px]">
+              <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#f2eee2] text-[#92752f] dark:bg-[#302b1d] dark:text-[#c39a3b]">
+                <MailCheck className="h-5 w-5" aria-hidden="true" />
+              </div>
+
+              <h2 className="brand mt-5 text-2xl font-bold tracking-tight text-[#20231f] dark:text-[#f1efe8]">
+                Let’s get you started.
+              </h2>
+              <p className="muted mt-2 max-w-md text-xs leading-5 text-text-secondary">
+                Enter your email and we’ll send a private link to start a new application or return to a saved one. No password needed yet.
+              </p>
+
+              <form onSubmit={handleSubmit} className="mt-6" noValidate>
+                <label className="block text-xs font-semibold text-text-primary">
+                  Email address
+                  <input
+                    type="email"
+                    value={email}
+                    onChange={(e) => {
+                      setEmail(e.target.value);
+                      if (error) setError(null);
+                    }}
+                    placeholder="you@example.com"
+                    autoComplete="email"
+                    autoFocus
+                    required
+                    className="mt-2 h-11 w-full rounded-lg border border-border-default bg-surface-raised px-3.5 text-sm font-normal text-text-primary outline-none transition-all placeholder:text-text-muted focus:border-[#c39a3b] focus:ring-2 focus:ring-[#c39a3b]/20"
+                  />
+                </label>
+
+                {error && (
+                  <p className="mt-2 text-xs font-medium text-status-danger" role="alert">
+                    {error}
+                  </p>
+                )}
+
+                <p className="mt-2 text-[11px] text-text-muted">
+                  We use this address to save your application and contact you about your admission.
+                </p>
+
+                <button
+                  type="submit"
+                  disabled={isLoading}
+                  className="mt-5 flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-[#c39a3b] px-4 text-xs font-bold text-[#20231f] shadow-xs transition-all hover:bg-[#d0a94e] active:scale-[.98] disabled:opacity-60"
+                >
+                  {isLoading ? (
+                    <>
+                      <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                      <span>Sending secure link...</span>
+                    </>
+                  ) : (
+                    <>
+                      <span>Email me a secure link</span>
+                      <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                    </>
+                  )}
+                </button>
+              </form>
+
+              <div className="mt-6 flex items-start gap-2.5 rounded-xl bg-surface-subtle/60 p-3.5">
+                <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-status-success" aria-hidden="true" />
+                <p className="text-[11px] leading-4 text-text-secondary">
+                  For your privacy, we’ll show the same confirmation whether or not an account is already linked to this address.
+                </p>
+              </div>
+
+              <div className="mt-6 text-center text-[11px] text-text-muted">
+                Already have a password?{" "}
+                <Link href="/login" className="font-semibold text-text-primary underline hover:text-[#c39a3b]">
+                  Sign in directly
+                </Link>
+              </div>
+            </div>
+          )}
+        </section>
       </div>
     </div>
   );
