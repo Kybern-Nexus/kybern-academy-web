@@ -19,7 +19,13 @@ export default function sitemap(): MetadataRoute.Sitemap {
       priority: 0.9,
     },
     {
-      url: `${siteUrl}/curriculum`,
+      url: `${siteUrl}/labs`,
+      lastModified: now,
+      changeFrequency: "weekly",
+      priority: 0.8,
+    },
+    {
+      url: `${siteUrl}/alumni`,
       lastModified: now,
       changeFrequency: "weekly",
       priority: 0.8,

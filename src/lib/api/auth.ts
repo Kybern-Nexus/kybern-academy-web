@@ -10,6 +10,7 @@ export type CurrentUserSuccess = components["schemas"]["CurrentUserSuccess"];
 export type SessionRefreshData = components["schemas"]["SessionRefreshData"];
 export type SessionRefreshSuccess = components["schemas"]["SessionRefreshSuccess"];
 export type LoginRequest = components["schemas"]["LoginRequest"];
+export type FirstLoginPasswordRequest = components["schemas"]["FirstLoginPasswordRequest"];
 export type TokenPasswordRequest = components["schemas"]["TokenPasswordRequest"];
 export type EmailRequest = components["schemas"]["EmailRequest"];
 export type AcceptInvitationRequest = components["schemas"]["AcceptInvitationRequest"];
@@ -33,6 +34,21 @@ export async function login(credentials: LoginRequest): Promise<LoginData> {
   }
 
   return result.data;
+}
+
+/**
+ * Replace a temporary invitation password with the user's permanent password.
+ * The API revokes every session, including the current browser session.
+ * POST /v1/auth/password/first-login
+ */
+export async function changeFirstLoginPassword(
+  request: FirstLoginPasswordRequest
+): Promise<void> {
+  await apiClient<void>("/v1/auth/password/first-login", {
+    method: "POST",
+    body: request,
+  });
+  clearCsrfToken();
 }
 
 /**

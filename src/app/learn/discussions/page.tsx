@@ -44,6 +44,8 @@ import {
   X,
   ChevronRight,
   Filter,
+  Search,
+  LockKeyhole,
 } from "lucide-react";
 import { formatDate } from "@/lib/format";
 
@@ -54,7 +56,10 @@ export default function LearnerDiscussionsPage() {
   const { isLoading: isAuthLoading } = useAuth();
   const queryClient = useQueryClient();
 
-  const [selectedEnrollmentId, setSelectedEnrollmentId] = useState<string | null>(null);
+  const [selectedEnrollmentId, setSelectedEnrollmentId] = useState<
+    string | null
+  >(null);
+  const [search, setSearch] = useState("");
   const [categoryFilter, setCategoryFilter] = useState<CategoryFilter>("all");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [isNewThreadOpen, setIsNewThreadOpen] = useState(false);
@@ -65,7 +70,8 @@ export default function LearnerDiscussionsPage() {
   // New Thread Form state
   const [newTitle, setNewTitle] = useState("");
   const [newContent, setNewContent] = useState("");
-  const [newCategory, setNewCategory] = useState<DiscussionThreadRequest["category"]>("question");
+  const [newCategory, setNewCategory] =
+    useState<DiscussionThreadRequest["category"]>("question");
 
   // 1. Fetch learner's enrollments
   const {
@@ -77,7 +83,8 @@ export default function LearnerDiscussionsPage() {
     queryFn: listMyEnrollments,
   });
 
-  const enrollments: LearnerEnrollment[] = enrollmentsData?.data?.enrollments || [];
+  const enrollments: LearnerEnrollment[] =
+    enrollmentsData?.data?.enrollments || [];
   const activeEnrollment =
     enrollments.find((e) => e.id === selectedEnrollmentId) || enrollments[0];
   const currentEnrollmentId = activeEnrollment?.id || "";
@@ -102,17 +109,30 @@ export default function LearnerDiscussionsPage() {
     enabled: Boolean(courseId),
   });
 
-  const threads: DiscussionThread[] = threadsData?.data || [];
+  const threads: DiscussionThread[] = (threadsData?.data || []).filter((t) =>
+    `${t.title} ${t.content}`.toLowerCase().includes(search.toLowerCase()),
+  );
+  const statistics = useQuery({
+    queryKey: ["discussions", courseId, "statistics"],
+    queryFn: async () => {
+      const [all, open, resolved] = await Promise.all([
+        listDiscussionThreads(courseId!, { limit: 1 }),
+        listDiscussionThreads(courseId!, { limit: 1, status: "open" }),
+        listDiscussionThreads(courseId!, { limit: 1, status: "resolved" }),
+      ]);
+      return [all.meta.total, open.meta.total, resolved.meta.total];
+    },
+    enabled: !!courseId,
+  });
 
   // 3. Fetch active thread details and replies
-  const {
-    data: activeThreadData,
-    isLoading: isActiveThreadLoading,
-  } = useQuery({
-    queryKey: ["discussion", activeThreadId],
-    queryFn: () => getDiscussionThread(activeThreadId!),
-    enabled: Boolean(activeThreadId),
-  });
+  const { data: activeThreadData, isLoading: isActiveThreadLoading } = useQuery(
+    {
+      queryKey: ["discussion", activeThreadId],
+      queryFn: () => getDiscussionThread(activeThreadId!),
+      enabled: Boolean(activeThreadId),
+    },
+  );
 
   const activeThread = activeThreadData?.data?.thread;
   const activeReplies = activeThreadData?.data?.replies || [];
@@ -132,16 +152,26 @@ export default function LearnerDiscussionsPage() {
       }
     },
     onError: (err: unknown) => {
-      const msg = err instanceof Error ? err.message : "Failed to create discussion thread";
+      const msg =
+        err instanceof Error
+          ? err.message
+          : "Failed to create discussion thread";
       setActionError(msg);
     },
   });
 
   const createReplyMutation = useMutation({
-    mutationFn: ({ threadId, content }: { threadId: string; content: string }) =>
-      createDiscussionReply(threadId, { content }),
+    mutationFn: ({
+      threadId,
+      content,
+    }: {
+      threadId: string;
+      content: string;
+    }) => createDiscussionReply(threadId, { content }),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["discussion", activeThreadId] });
+      queryClient.invalidateQueries({
+        queryKey: ["discussion", activeThreadId],
+      });
       queryClient.invalidateQueries({ queryKey: ["discussions", courseId] });
       setReplyContent("");
     },
@@ -157,11 +187,14 @@ export default function LearnerDiscussionsPage() {
         expectedUpdatedAt: thread.updatedAt,
       }),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["discussion", activeThreadId] });
+      queryClient.invalidateQueries({
+        queryKey: ["discussion", activeThreadId],
+      });
       queryClient.invalidateQueries({ queryKey: ["discussions", courseId] });
     },
     onError: (err: unknown) => {
-      const msg = err instanceof Error ? err.message : "Failed to resolve thread";
+      const msg =
+        err instanceof Error ? err.message : "Failed to resolve thread";
       setActionError(msg);
     },
   });
@@ -185,7 +218,9 @@ export default function LearnerDiscussionsPage() {
       }
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["discussion", activeThreadId] });
+      queryClient.invalidateQueries({
+        queryKey: ["discussion", activeThreadId],
+      });
       queryClient.invalidateQueries({ queryKey: ["discussions", courseId] });
     },
   });
@@ -225,12 +260,15 @@ export default function LearnerDiscussionsPage() {
 
   if (isAuthLoading || isEnrollmentsLoading) {
     return (
-      <div className="space-y-6">
+      <div className="academy-workspace space-y-6">
         <div className="h-8 w-64 bg-surface-raised rounded animate-pulse" />
         <div className="h-12 bg-surface-raised rounded-panel animate-pulse" />
         <div className="space-y-4">
           {[1, 2, 3].map((i) => (
-            <div key={i} className="h-32 bg-surface-raised rounded-panel animate-pulse" />
+            <div
+              key={i}
+              className="h-32 bg-surface-raised rounded-panel animate-pulse"
+            />
           ))}
         </div>
       </div>
@@ -243,9 +281,12 @@ export default function LearnerDiscussionsPage() {
         <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-surface-subtle text-action-primary">
           <MessageSquare className="h-7 w-7" />
         </div>
-        <h3 className="text-xl font-bold text-text-primary">No Enrolled Courses</h3>
+        <h3 className="text-xl font-bold text-text-primary">
+          No Enrolled Courses
+        </h3>
         <p className="text-sm text-text-secondary leading-relaxed">
-          Course discussions and technical Q&A are reserved for active enrolled learners. Check out available programs to apply.
+          Course discussions and technical Q&A are reserved for active enrolled
+          learners. Check out available programs to apply.
         </p>
         <div className="pt-2">
           <Link href="/apply">
@@ -257,22 +298,26 @@ export default function LearnerDiscussionsPage() {
   }
 
   return (
-    <div className="space-y-8 pb-12">
+    <div className="academy-workspace academy-threads space-y-6 max-w-[1320px]">
       {/* Top Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-border-default pb-6">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-border-default pb-5">
         <div className="space-y-1">
-          <div className="flex items-center gap-2 text-xs font-mono text-text-muted">
-            <Link href="/learn" className="hover:text-text-primary transition-colors">
+          <div className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-text-muted">
+            <Link
+              href="/learn"
+              className="hover:text-text-primary transition-colors"
+            >
               Learner Workspace
             </Link>
             <span>/</span>
             <span className="text-text-primary">Discussions & Q&A</span>
           </div>
-          <h1 className="text-2xl font-bold tracking-tight text-text-primary sm:text-3xl">
-            Course Discussions & Q&A
+          <h1 className="font-display text-2xl font-extrabold tracking-[-.045em] sm:text-3xl">
+            Threads
           </h1>
-          <p className="text-sm text-text-secondary max-w-2xl">
-            Collaborate with peers, ask technical debugging questions, and discuss engineering architectural principles with instructors.
+          <p className="mt-1.5 text-sm leading-relaxed text-text-secondary max-w-2xl">
+            Questions, ideas, and fixes from your cohort. Learn out loud;
+            someone else is probably wondering the same thing.
           </p>
         </div>
 
@@ -285,7 +330,7 @@ export default function LearnerDiscussionsPage() {
                 setSelectedEnrollmentId(e.target.value);
                 setActiveThreadId(null);
               }}
-              className="rounded-button border border-border-default bg-surface-raised px-3 py-1.5 text-xs text-text-primary focus:border-action-primary focus:outline-none"
+              className="rounded-button border border-border-default bg-surface-raised px-3 py-1.5 text-xs text-text-primary academy-select focus:border-action-primary focus:outline-none"
             >
               {enrollments.map((enr) => (
                 <option key={enr.id} value={enr.id}>
@@ -302,7 +347,7 @@ export default function LearnerDiscussionsPage() {
             onClick={() => setIsNewThreadOpen(true)}
           >
             <Plus className="h-4 w-4" />
-            New Topic
+            Start a thread
           </Button>
         </div>
       </div>
@@ -326,16 +371,54 @@ export default function LearnerDiscussionsPage() {
         </div>
       )}
 
+      <section className="grid grid-cols-3 gap-2 sm:max-w-[580px]">
+        {[
+          { label: "Cohort threads", icon: MessageSquare },
+          { label: "Need a response", icon: HelpCircle },
+          { label: "Resolved together", icon: CheckCircle2 },
+        ].map(({ label, icon: Icon }, i) => (
+          <div key={label} className="academy-card px-3.5 py-3">
+            <div className="flex items-center gap-2">
+              <Icon className="h-4 w-4 text-text-accent" />
+              <span className="font-display text-xl font-bold">
+                {statistics.data?.[i] ?? "—"}
+              </span>
+            </div>
+            <p className="mt-1 text-xs text-text-muted">{label}</p>
+          </div>
+        ))}
+      </section>
+      <div className="flex items-center gap-2.5 rounded-lg border border-action-primary/25 bg-surface-gold px-3.5 py-2.5 text-xs text-text-accent">
+        <LockKeyhole className="h-4 w-4 shrink-0" />
+        <span>
+          Threads are visible to active learners and instructors in{" "}
+          <b>
+            {activeEnrollment.course.name} · {activeEnrollment.cohort.name}
+          </b>
+          .
+        </span>
+      </div>
       {/* Main Grid: Discussion List & Selected Thread View */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+      <div className="grid items-start gap-4 xl:grid-cols-[minmax(340px,.82fr)_minmax(0,1.5fr)]">
         {/* Left Column: Thread List & Filters */}
         <div
           className={`${
-            activeThreadId ? "hidden lg:block lg:col-span-5" : "col-span-12"
-          } space-y-4`}
+            activeThreadId ? "hidden xl:block" : ""
+          } academy-card overflow-hidden`}
         >
+          <label className="m-3 mb-0 flex h-10 items-center gap-2 rounded-lg border border-border-default bg-surface-card px-3 text-text-muted">
+            <Search className="h-4 w-4 shrink-0" />
+            <input
+              type="search"
+              aria-label="Search cohort threads"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search this cohort"
+              className="w-full bg-transparent text-xs sm:text-sm outline-none"
+            />
+          </label>
           {/* Filter Bar */}
-          <div className="flex flex-wrap items-center justify-between gap-3 p-3 rounded-panel border border-border-default bg-surface-raised">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border-default p-3">
             {/* Category Filter Pills */}
             <div className="flex flex-wrap items-center gap-1.5 text-xs">
               {(
@@ -365,7 +448,9 @@ export default function LearnerDiscussionsPage() {
               <Filter className="h-3.5 w-3.5 text-text-muted" />
               <select
                 value={statusFilter}
-                onChange={(e) => setStatusFilter(e.target.value as StatusFilter)}
+                onChange={(e) =>
+                  setStatusFilter(e.target.value as StatusFilter)
+                }
                 className="bg-transparent text-text-primary font-medium text-xs focus:outline-none cursor-pointer"
               >
                 <option value="all">All Statuses</option>
@@ -379,7 +464,10 @@ export default function LearnerDiscussionsPage() {
           {isThreadsLoading ? (
             <div className="space-y-3">
               {[1, 2, 3].map((i) => (
-                <div key={i} className="h-28 bg-surface-raised rounded-panel animate-pulse" />
+                <div
+                  key={i}
+                  className="h-28 bg-surface-raised rounded-panel animate-pulse"
+                />
               ))}
             </div>
           ) : threadsError ? (
@@ -406,7 +494,7 @@ export default function LearnerDiscussionsPage() {
               </Button>
             </div>
           ) : (
-            <div className="space-y-3">
+            <div className="max-h-[calc(100vh-370px)] min-h-[370px] overflow-y-auto">
               {threads.map((thread) => {
                 const isSelected = thread.id === activeThreadId;
                 const likes = thread.reactionCounts?.like || 0;
@@ -416,25 +504,37 @@ export default function LearnerDiscussionsPage() {
                   <div
                     key={thread.id}
                     onClick={() => setActiveThreadId(thread.id)}
-                    className={`rounded-panel border p-4 transition-all cursor-pointer space-y-3 shadow-xs ${
+                    role="button"
+                    tabIndex={0}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        setActiveThreadId(thread.id);
+                      }
+                    }}
+                    className={`border-b border-border-default p-3.5 transition-all cursor-pointer space-y-2 ${
                       isSelected
-                        ? "border-action-primary bg-action-primary/5 ring-1 ring-action-primary/30"
-                        : "border-border-default bg-surface-raised hover:border-action-primary/40"
+                        ? "bg-surface-gold/40"
+                        : "bg-surface-card hover:bg-surface-canvas"
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-2">
-                        <span className="inline-flex items-center gap-1 text-[11px] font-mono uppercase px-2 py-0.5 rounded-full bg-surface-subtle font-medium text-text-secondary">
+                        <span className="inline-flex items-center gap-1 text-xs font-mono uppercase px-2 py-0.5 rounded-full bg-surface-subtle font-medium text-text-secondary">
                           {renderCategoryIcon(thread.category)}
                           {thread.category}
                         </span>
                         {thread.status === "resolved" ? (
-                          <StatusBadge status="success" size="sm">RESOLVED</StatusBadge>
+                          <StatusBadge status="success" size="sm">
+                            RESOLVED
+                          </StatusBadge>
                         ) : (
-                          <StatusBadge status="neutral" size="sm">OPEN</StatusBadge>
+                          <StatusBadge status="neutral" size="sm">
+                            OPEN
+                          </StatusBadge>
                         )}
                       </div>
-                      <span className="text-[11px] text-text-muted">
+                      <span className="text-xs text-text-muted">
                         {formatDate(thread.createdAt, "MMM d")}
                       </span>
                     </div>
@@ -452,7 +552,8 @@ export default function LearnerDiscussionsPage() {
                       <div className="flex items-center gap-4">
                         <span className="flex items-center gap-1 font-mono">
                           <MessageSquare className="h-3.5 w-3.5" />
-                          {thread.replyCount} {thread.replyCount === 1 ? "reply" : "replies"}
+                          {thread.replyCount}{" "}
+                          {thread.replyCount === 1 ? "reply" : "replies"}
                         </span>
                         <button
                           type="button"
@@ -466,7 +567,9 @@ export default function LearnerDiscussionsPage() {
                             });
                           }}
                           className={`flex items-center gap-1 font-mono transition-colors ${
-                            hasLiked ? "text-action-primary font-bold" : "hover:text-text-primary"
+                            hasLiked
+                              ? "text-action-primary font-bold"
+                              : "hover:text-text-primary"
                           }`}
                         >
                           <ThumbsUp className="h-3.5 w-3.5" />
@@ -474,7 +577,7 @@ export default function LearnerDiscussionsPage() {
                         </button>
                       </div>
 
-                      <span className="flex items-center gap-1 text-[11px] text-action-primary font-medium">
+                      <span className="flex items-center gap-1 text-xs text-action-primary font-medium">
                         View <ChevronRight className="h-3 w-3" />
                       </span>
                     </div>
@@ -487,7 +590,7 @@ export default function LearnerDiscussionsPage() {
 
         {/* Right Column: Active Thread Detail & Responses */}
         {activeThreadId ? (
-          <div className="col-span-12 lg:col-span-7 space-y-6">
+          <div className="min-w-0 space-y-3">
             {isActiveThreadLoading || !activeThread ? (
               <div className="rounded-panel border border-border-default bg-surface-raised p-6 space-y-4 animate-pulse">
                 <div className="h-6 w-3/4 bg-surface-subtle rounded" />
@@ -495,7 +598,7 @@ export default function LearnerDiscussionsPage() {
                 <div className="h-32 bg-surface-subtle rounded" />
               </div>
             ) : (
-              <div className="rounded-panel border border-border-default bg-surface-raised p-6 space-y-6 shadow-xs">
+              <div className="academy-card min-h-[680px] p-5 space-y-5">
                 {/* Thread Header */}
                 <div className="space-y-3 pb-4 border-b border-border-default">
                   <div className="flex items-center justify-between gap-3">
@@ -505,9 +608,13 @@ export default function LearnerDiscussionsPage() {
                         {activeThread.category}
                       </span>
                       {activeThread.status === "resolved" ? (
-                        <StatusBadge status="success" size="sm">RESOLVED</StatusBadge>
+                        <StatusBadge status="success" size="sm">
+                          RESOLVED
+                        </StatusBadge>
                       ) : (
-                        <StatusBadge status="neutral" size="sm">OPEN</StatusBadge>
+                        <StatusBadge status="neutral" size="sm">
+                          OPEN
+                        </StatusBadge>
                       )}
                     </div>
                     <button
@@ -527,7 +634,9 @@ export default function LearnerDiscussionsPage() {
                   <div className="flex items-center justify-between text-xs text-text-muted">
                     <div className="flex items-center gap-2">
                       <Calendar className="h-3.5 w-3.5" />
-                      <span>Posted on {formatDate(activeThread.createdAt, "PPP p")}</span>
+                      <span>
+                        Posted on {formatDate(activeThread.createdAt, "PPP p")}
+                      </span>
                     </div>
 
                     {activeThread.status === "open" && (
@@ -535,7 +644,9 @@ export default function LearnerDiscussionsPage() {
                         variant="secondary"
                         size="sm"
                         className="gap-1.5 text-xs text-text-success hover:border-text-success/50"
-                        onClick={() => resolveThreadMutation.mutate(activeThread)}
+                        onClick={() =>
+                          resolveThreadMutation.mutate(activeThread)
+                        }
                         disabled={resolveThreadMutation.isPending}
                       >
                         <CheckCircle2 className="h-3.5 w-3.5 text-text-success" />
@@ -558,13 +669,15 @@ export default function LearnerDiscussionsPage() {
 
                   {activeReplies.length === 0 ? (
                     <div className="text-xs text-text-muted text-center py-6 border border-dashed border-border-default rounded-panel">
-                      No replies yet. Be the first to provide insight or help solve this question!
+                      No replies yet. Be the first to provide insight or help
+                      solve this question!
                     </div>
                   ) : (
                     <div className="space-y-3">
                       {activeReplies.map((reply) => {
                         const replyLikes = reply.reactionCounts?.like || 0;
-                        const hasLiked = reply.viewerReactions?.includes("like");
+                        const hasLiked =
+                          reply.viewerReactions?.includes("like");
 
                         return (
                           <div
@@ -581,13 +694,13 @@ export default function LearnerDiscussionsPage() {
                                   Participant
                                 </span>
                                 {reply.endorsement && (
-                                  <span className="inline-flex items-center gap-1 text-[11px] font-mono text-action-primary bg-action-primary/10 px-2 py-0.5 rounded-full font-semibold">
+                                  <span className="inline-flex items-center gap-1 text-xs font-mono text-action-primary bg-action-primary/10 px-2 py-0.5 rounded-full font-semibold">
                                     <Award className="h-3 w-3" />
                                     Instructor Endorsed
                                   </span>
                                 )}
                               </div>
-                              <span className="text-[11px] text-text-muted">
+                              <span className="text-xs text-text-muted">
                                 {formatDate(reply.createdAt, "MMM d, p")}
                               </span>
                             </div>
@@ -625,8 +738,14 @@ export default function LearnerDiscussionsPage() {
                 </div>
 
                 {/* Add Reply Form */}
-                <form onSubmit={handleCreateReply} className="pt-4 border-t border-border-default space-y-3">
-                  <label htmlFor="reply-input" className="text-xs font-semibold text-text-primary block">
+                <form
+                  onSubmit={handleCreateReply}
+                  className="pt-4 border-t border-border-default space-y-3"
+                >
+                  <label
+                    htmlFor="reply-input"
+                    className="text-xs font-semibold text-text-primary block"
+                  >
                     Post a Response
                   </label>
                   <textarea
@@ -643,7 +762,9 @@ export default function LearnerDiscussionsPage() {
                       variant="primary"
                       size="sm"
                       className="gap-2 text-xs"
-                      disabled={!replyContent.trim() || createReplyMutation.isPending}
+                      disabled={
+                        !replyContent.trim() || createReplyMutation.isPending
+                      }
                     >
                       <Send className="h-3.5 w-3.5" />
                       {createReplyMutation.isPending ? "Posting..." : "Reply"}
@@ -653,10 +774,23 @@ export default function LearnerDiscussionsPage() {
               </div>
             )}
           </div>
-        ) : null}
+        ) : (
+          <section className="academy-card hidden min-h-[680px] items-center justify-center p-8 text-center xl:flex">
+            <div>
+              <MessageSquare className="mx-auto h-8 w-8 text-text-muted" />
+              <h2 className="font-display mt-4 text-lg font-bold">
+                Your cohort conversations
+              </h2>
+              <p className="mt-2 max-w-sm text-sm leading-relaxed text-text-muted">
+                Select a thread to read the conversation, share a reply, and
+                learn together.
+              </p>
+            </div>
+          </section>
+        )}
       </div>
 
-      {/* New Topic Creation Modal */}
+      {/* Start a thread Creation Modal */}
       <Dialog open={isNewThreadOpen} onOpenChange={setIsNewThreadOpen}>
         <DialogContent className="sm:max-w-lg bg-surface-raised">
           <form onSubmit={handleCreateThread} className="space-y-5">
@@ -665,7 +799,8 @@ export default function LearnerDiscussionsPage() {
                 Start a New Discussion Topic
               </DialogTitle>
               <DialogDescription className="text-xs text-text-secondary">
-                Ask a technical question, share findings, or get debugging assistance from peers and instructors.
+                Ask a technical question, share findings, or get debugging
+                assistance from peers and instructors.
               </DialogDescription>
             </DialogHeader>
 
@@ -678,13 +813,21 @@ export default function LearnerDiscussionsPage() {
                   id="topic-category"
                   value={newCategory}
                   onChange={(e) =>
-                    setNewCategory(e.target.value as DiscussionThreadRequest["category"])
+                    setNewCategory(
+                      e.target.value as DiscussionThreadRequest["category"],
+                    )
                   }
-                  className="w-full rounded-button border border-border-default bg-surface-canvas px-3 py-2 text-xs text-text-primary focus:border-action-primary focus:outline-none"
+                  className="w-full rounded-button border border-border-default bg-surface-canvas px-3 py-2 text-xs text-text-primary academy-select focus:border-action-primary focus:outline-none"
                 >
-                  <option value="question">Question & Technical Inquiries</option>
-                  <option value="debugging">Debugging & Incident Troubleshooting</option>
-                  <option value="learning">Course Learning & Architectural Concepts</option>
+                  <option value="question">
+                    Question & Technical Inquiries
+                  </option>
+                  <option value="debugging">
+                    Debugging & Incident Troubleshooting
+                  </option>
+                  <option value="learning">
+                    Course Learning & Architectural Concepts
+                  </option>
                 </select>
               </Field>
 
@@ -731,10 +874,16 @@ export default function LearnerDiscussionsPage() {
                 variant="primary"
                 size="sm"
                 className="gap-1.5"
-                disabled={!newTitle.trim() || !newContent.trim() || createThreadMutation.isPending}
+                disabled={
+                  !newTitle.trim() ||
+                  !newContent.trim() ||
+                  createThreadMutation.isPending
+                }
               >
                 <Plus className="h-4 w-4" />
-                {createThreadMutation.isPending ? "Creating..." : "Publish Topic"}
+                {createThreadMutation.isPending
+                  ? "Creating..."
+                  : "Publish Topic"}
               </Button>
             </DialogFooter>
           </form>

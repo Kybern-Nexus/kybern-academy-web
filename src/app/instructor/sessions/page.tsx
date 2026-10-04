@@ -1,28 +1,34 @@
 "use client";
 
 import * as React from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/use-auth";
 import {
-  listCohorts,
-  listCohortCourses,
+  listTeachingCohorts,
+  listTeachingCourses,
   listCourseClassSessions,
   createClassSession,
   rescheduleClassSession,
   cancelClassSession,
   publishSessionRecording,
   listClassSessionAttendance,
-  getPublishedCourseCurriculum,
+  getCurriculumContent,
   type ClassSession,
   type CreateClassSessionRequest,
+  type CurriculumContent,
 } from "@/lib/api/academy";
-import { InstructorNav } from "@/components/instructor/instructor-nav";
+import { dateTimeLocal } from "@/lib/date-time";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
+  Dialog,
+  DialogContent,
+  DialogTitle,
+  DialogDescription,
+} from "@/components/ui/dialog";
+import {
   Calendar,
-  Plus,
   Video,
   Users,
   Clock,
@@ -33,15 +39,22 @@ import {
   XCircle,
   Film,
 } from "lucide-react";
-import { isKybernApiError } from "@/lib/errors";
+import { isKybernApiError, isForbiddenError } from "@/lib/errors";
 
 export default function InstructorSessionsPage() {
   const router = useRouter();
+  const routeParams = useSearchParams();
   const queryClient = useQueryClient();
   const { isAuthenticated, isLoading: authLoading } = useAuth();
 
-  const [selectedCohortId, setSelectedCohortId] = React.useState<string>("");
-  const [selectedCourseId, setSelectedCourseId] = React.useState<string>("");
+  const [selectedCohortId, setSelectedCohortId] = React.useState<string>(
+    routeParams.get("cohort") || "",
+  );
+  const [selectedCourseId, setSelectedCourseId] = React.useState<string>(
+    routeParams.get("course") || "",
+  );
+  const [statusFilter, setStatusFilter] = React.useState("all");
+  const [scheduleView, setScheduleView] = React.useState("list");
 
   // Modals state
   const [scheduleModalOpen, setScheduleModalOpen] = React.useState(false);
@@ -59,10 +72,10 @@ export default function InstructorSessionsPage() {
   const [newMeetingUrl, setNewMeetingUrl] = React.useState("");
   const [newWeekId, setNewWeekId] = React.useState("");
   const [newStartsAt, setNewStartsAt] = React.useState(() =>
-    new Date(Date.now() + 86400000).toISOString().slice(0, 16)
+    dateTimeLocal(new Date(Date.now() + 86400000)),
   );
   const [newEndsAt, setNewEndsAt] = React.useState(() =>
-    new Date(Date.now() + 86400000 + 7200000).toISOString().slice(0, 16)
+    dateTimeLocal(new Date(Date.now() + 86400000 + 7200000)),
   );
 
   const [rescheduleReason, setRescheduleReason] = React.useState("");
@@ -70,7 +83,9 @@ export default function InstructorSessionsPage() {
   const [recordingTitle, setRecordingTitle] = React.useState("");
   const [recordingUrl, setRecordingUrl] = React.useState("");
 
-  const [feedbackSuccess, setFeedbackSuccess] = React.useState<string | null>(null);
+  const [feedbackSuccess, setFeedbackSuccess] = React.useState<string | null>(
+    null,
+  );
   const [feedbackError, setFeedbackError] = React.useState<string | null>(null);
 
   React.useEffect(() => {
@@ -80,10 +95,14 @@ export default function InstructorSessionsPage() {
   }, [authLoading, isAuthenticated, router]);
 
   // Query cohorts
-  const { data: cohorts } = useQuery({
+  const {
+    data: cohorts,
+    error: cohortsError,
+    refetch: refetchCohorts,
+  } = useQuery({
     queryKey: ["academy", "cohorts"],
     queryFn: async () => {
-      const res = await listCohorts();
+      const res = await listTeachingCohorts();
       return res.data || [];
     },
     enabled: isAuthenticated,
@@ -92,10 +111,14 @@ export default function InstructorSessionsPage() {
   const effectiveCohortId = selectedCohortId || cohorts?.[0]?.id || "";
 
   // Query courses
-  const { data: courses } = useQuery({
+  const {
+    data: courses,
+    error: coursesError,
+    refetch: refetchCourses,
+  } = useQuery({
     queryKey: ["academy", "cohort", effectiveCohortId, "courses"],
     queryFn: async () => {
-      const res = await listCohortCourses(effectiveCohortId);
+      const res = await listTeachingCourses(effectiveCohortId);
       return res.data || [];
     },
     enabled: isAuthenticated && Boolean(effectiveCohortId),
@@ -104,7 +127,12 @@ export default function InstructorSessionsPage() {
   const effectiveCourseId = selectedCourseId || courses?.[0]?.id || "";
 
   // Query sessions for selected course
-  const { data: sessions, isLoading: sessionsLoading } = useQuery({
+  const {
+    data: sessions,
+    isLoading: sessionsLoading,
+    error: sessionsError,
+    refetch: refetchSessions,
+  } = useQuery({
     queryKey: ["academy", "course", effectiveCourseId, "sessions"],
     queryFn: async () => {
       const res = await listCourseClassSessions(effectiveCourseId);
@@ -113,22 +141,31 @@ export default function InstructorSessionsPage() {
     enabled: isAuthenticated && Boolean(effectiveCourseId),
   });
 
-  // Query published curriculum weeks for session scheduling
-  const { data: publishedCurriculum } = useQuery({
-    queryKey: ["academy", "course", effectiveCourseId, "curriculum", "published"],
-    queryFn: async () => {
-      try {
-        const res = await getPublishedCourseCurriculum(effectiveCourseId);
-        return res.data;
-      } catch {
-        return null;
-      }
-    },
-    enabled: isAuthenticated && Boolean(effectiveCourseId),
+  // Instructors read version content, rather than the learner-only endpoint.
+  const publishedVersionId = courses?.find(
+    (c) => c.id === effectiveCourseId,
+  )?.publishedCurriculumVersionId;
+  const { data: publishedCurriculum, error: curriculumError } = useQuery({
+    queryKey: ["teaching", "curriculum", publishedVersionId],
+    queryFn: () => getCurriculumContent(publishedVersionId!),
+    enabled: isAuthenticated && !!publishedVersionId,
+    retry: false,
   });
 
+  const curriculumContent = (
+    publishedCurriculum && "data" in publishedCurriculum
+      ? (publishedCurriculum as { data: CurriculumContent }).data
+      : publishedCurriculum
+  ) as CurriculumContent | undefined;
+  const publishedWeeks = curriculumContent?.weeks ?? [];
+
   // Attendance roster query
-  const { data: attendanceRoster, isLoading: rosterLoading } = useQuery({
+  const {
+    data: attendanceRoster,
+    isLoading: rosterLoading,
+    error: attendanceError,
+    refetch: refetchAttendance,
+  } = useQuery({
     queryKey: ["academy", "session", attendanceModalSession?.id, "attendance"],
     queryFn: async () => {
       if (!attendanceModalSession) return [];
@@ -153,7 +190,9 @@ export default function InstructorSessionsPage() {
     },
     onError: (err) => {
       setFeedbackError(
-        isKybernApiError(err) ? err.message : "Failed to schedule class session."
+        isKybernApiError(err)
+          ? err.message
+          : "Failed to schedule class session.",
       );
     },
   });
@@ -189,7 +228,7 @@ export default function InstructorSessionsPage() {
     },
     onError: (err) => {
       setFeedbackError(
-        isKybernApiError(err) ? err.message : "Failed to reschedule session."
+        isKybernApiError(err) ? err.message : "Failed to reschedule session.",
       );
     },
   });
@@ -219,7 +258,7 @@ export default function InstructorSessionsPage() {
     },
     onError: (err) => {
       setFeedbackError(
-        isKybernApiError(err) ? err.message : "Failed to cancel session."
+        isKybernApiError(err) ? err.message : "Failed to cancel session.",
       );
     },
   });
@@ -252,7 +291,7 @@ export default function InstructorSessionsPage() {
     },
     onError: (err) => {
       setFeedbackError(
-        isKybernApiError(err) ? err.message : "Failed to publish recording."
+        isKybernApiError(err) ? err.message : "Failed to publish recording.",
       );
     },
   });
@@ -261,39 +300,62 @@ export default function InstructorSessionsPage() {
     setNewTitle("");
     setNewMeetingUrl("");
     setNewWeekId("");
-    setNewStartsAt(new Date(Date.now() + 86400000).toISOString().slice(0, 16));
-    setNewEndsAt(new Date(Date.now() + 86400000 + 7200000).toISOString().slice(0, 16));
+    setNewStartsAt(dateTimeLocal(new Date(Date.now() + 86400000)));
+    setNewEndsAt(
+      dateTimeLocal(new Date(Date.now() + 86400000 + 7200000)),
+    );
   }
 
   return (
-    <div className="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 lg:p-8 space-y-6">
-      <InstructorNav />
-
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-border-default">
+    <div className="academy-workspace academy-instructor-sessions space-y-5">
+      <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-text-primary flex items-center gap-2.5">
-            <Calendar className="h-6 w-6 text-action-primary" />
-            <span>Class Sessions & Live Attendance</span>
+          <p className="academy-eyebrow">Your teaching schedule</p>
+          <h1 className="font-display mt-2 text-2xl font-bold tracking-tight sm:text-3xl">
+            Live sessions
           </h1>
-          <p className="text-sm text-text-muted mt-1">
-            Schedule live interactive lectures, reschedule classes, publish session recordings, and audit real-time student attendance rosters.
+          <p className="mt-1.5 text-sm text-text-secondary">
+            Plan cohort classes, track recorded join evidence, and share replays
+            after class.
           </p>
         </div>
-
-        <div className="flex items-center gap-3">
-          <Button
-            variant="primary"
-            size="sm"
-            onClick={() => setScheduleModalOpen(true)}
-            className="gap-2"
-          >
-            <Plus className="h-4 w-4" />
-            <span>Schedule Session</span>
-          </Button>
-        </div>
-      </div>
-
+        <button
+          className="academy-dark-button h-9 text-xs sm:text-sm font-medium"
+          disabled={!effectiveCourseId || !!sessionsError || !!curriculumError}
+          onClick={() => setScheduleModalOpen(true)}
+        >
+          Schedule live class
+        </button>
+      </header>
+      <section className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+        {[
+          [
+            "Scheduled",
+            sessions?.filter((s) => s.status === "scheduled").length,
+          ],
+          [
+            "Completed",
+            sessions?.filter((s) => s.status === "completed").length,
+          ],
+          [
+            "Cancelled",
+            sessions?.filter((s) => s.status === "cancelled").length,
+          ],
+          [
+            "Published replays",
+            sessions?.reduce((n, s) => n + s.recordings.length, 0),
+          ],
+        ].map(([title, value]) => (
+          <article className="academy-card p-4 sm:p-5" key={title}>
+            <p className="text-xs font-bold uppercase tracking-wide text-text-muted">
+              {title}
+            </p>
+            <p className="font-display mt-2 text-2xl font-bold">
+              {value ?? "—"}
+            </p>
+          </article>
+        ))}
+      </section>
       {feedbackSuccess && (
         <div
           role="status"
@@ -332,6 +394,24 @@ export default function InstructorSessionsPage() {
         </div>
       )}
 
+      {(cohortsError || coursesError) && (
+        <p
+          role="alert"
+          className="academy-card p-4 text-xs text-status-danger"
+        >
+          Unable to load available courses. Your account may not have teaching
+          access.{" "}
+          <button
+            className="underline"
+            onClick={() => {
+              void refetchCohorts();
+              void refetchCourses();
+            }}
+          >
+            Retry
+          </button>
+        </p>
+      )}
       {/* Cohort & Course Selector */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 p-4 rounded-card border border-border-default bg-surface-raised text-xs">
         <div>
@@ -339,7 +419,7 @@ export default function InstructorSessionsPage() {
             Active Cohort
           </label>
           <select
-            className="w-full rounded-control border border-border-default bg-surface-base px-3 py-2 text-sm text-text-primary focus:outline-none focus:ring-2 focus:ring-action-primary/20"
+            className="w-full rounded-control border border-border-default bg-surface-card px-3 py-2 text-sm text-text-primary academy-select focus:outline-none focus:ring-2 focus:ring-action-primary/20"
             value={effectiveCohortId}
             onChange={(e) => {
               setSelectedCohortId(e.target.value);
@@ -359,7 +439,7 @@ export default function InstructorSessionsPage() {
             Course
           </label>
           <select
-            className="w-full rounded-control border border-border-default bg-surface-base px-3 py-2 text-sm text-text-primary focus:outline-none focus:ring-2 focus:ring-action-primary/20"
+            className="w-full rounded-control border border-border-default bg-surface-card px-3 py-2 text-sm text-text-primary academy-select focus:outline-none focus:ring-2 focus:ring-action-primary/20"
             value={effectiveCourseId}
             onChange={(e) => setSelectedCourseId(e.target.value)}
             disabled={!courses || courses.length === 0}
@@ -377,312 +457,475 @@ export default function InstructorSessionsPage() {
         </div>
       </div>
 
-      {/* Sessions List */}
-      <div className="rounded-card border border-border-default bg-surface-raised shadow-xs overflow-hidden">
-        <div className="px-6 py-4 border-b border-border-default flex items-center justify-between">
-          <h2 className="text-base font-bold text-text-primary">
-            Course Class Sessions ({sessions?.length || 0})
-          </h2>
-          <span className="text-xs text-text-muted">
-            Live lectures and hands-on debugging sessions
-          </span>
-        </div>
-
-        {sessionsLoading ? (
-          <div className="p-12 text-center text-sm text-text-muted">
-            Loading scheduled sessions...
-          </div>
-        ) : !sessions || sessions.length === 0 ? (
-          <div className="p-16 text-center space-y-3">
-            <Calendar className="h-10 w-10 text-text-muted mx-auto opacity-50" />
-            <p className="text-sm text-text-muted">No sessions scheduled for this course yet.</p>
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => setScheduleModalOpen(true)}
-            >
-              Schedule First Session
-            </Button>
-          </div>
-        ) : (
-          <div className="divide-y divide-border-default">
-            {sessions.map((sess) => {
-              const isCancelled = sess.status === "cancelled";
-              return (
-                <div
-                  key={sess.id}
-                  className="p-6 hover:bg-surface-subtle/30 transition-colors flex flex-col md:flex-row md:items-start justify-between gap-6"
+      <div className="flex flex-wrap items-center gap-2">
+        <select
+          aria-label="Session status"
+          value={statusFilter}
+          onChange={(e) => setStatusFilter(e.target.value)}
+          className="academy-outline academy-select"
+        >
+          {["all", "scheduled", "completed", "cancelled"].map((status) => (
+            <option key={status} value={status}>
+              {status === "all" ? "Every status" : status}
+            </option>
+          ))}
+        </select>
+        <button
+          className="academy-outline"
+          onClick={() => {
+            void refetchSessions();
+          }}
+        >
+          Refresh
+        </button>
+      </div>
+      <div className="grid items-start gap-5 xl:grid-cols-[1.35fr_.75fr]">
+        <section className="academy-card overflow-hidden">
+          <div className="flex items-center justify-between border-b border-border-default p-4 sm:p-5">
+            <div>
+              <h2 className="font-display text-base font-bold">Schedule</h2>
+              <p className="mt-1 text-xs text-text-muted">
+                {sessions?.length ?? "—"} live classes in the selected course.
+              </p>
+            </div>
+            <div className="flex gap-1 rounded-lg bg-surface-soft p-1">
+              {["list", "week"].map((view) => (
+                <button
+                  className="academy-filter text-xs sm:text-sm"
+                  aria-pressed={scheduleView === view}
+                  key={view}
+                  onClick={() => setScheduleView(view)}
                 >
-                  <div className="space-y-2 max-w-2xl">
-                    <div className="flex items-center gap-2.5">
-                      <h3 className="text-base font-bold text-text-primary">
-                        {sess.title}
-                      </h3>
-                      <span
-                        className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold uppercase tracking-wider ${
-                          sess.status === "scheduled"
-                            ? "bg-status-success/15 text-status-success border border-status-success/30"
-                            : isCancelled
-                            ? "bg-status-danger/15 text-status-danger border border-status-danger/30"
-                            : "bg-surface-subtle text-text-muted border border-border-default"
-                        }`}
-                      >
-                        {sess.status}
-                      </span>
-                      {sess.reschedules && sess.reschedules.length > 0 && (
-                        <span className="text-[10px] text-status-warning font-medium">
-                          (Rescheduled {sess.reschedules.length}x)
-                        </span>
-                      )}
-                    </div>
+                  {view === "list" ? "List" : "Week"}
+                </button>
+              ))}
+            </div>
+          </div>
+          {sessionsError ? (
+            <div role="alert" className="p-5 text-xs text-status-danger">
+              {isForbiddenError(sessionsError)
+                ? "Teaching access required. Ask an administrator to activate your assignment for this course."
+                : "Unable to load sessions."}{" "}
+              <button
+                className="underline"
+                onClick={() => {
+                  void refetchSessions();
+                }}
+              >
+                Retry
+              </button>
+            </div>
+          ) : sessionsLoading ? (
+            <div className="p-12 text-center text-sm text-text-muted">
+              Loading scheduled sessions...
+            </div>
+          ) : !sessions || sessions.length === 0 ? (
+            <div className="p-16 text-center space-y-3">
+              <Calendar className="h-10 w-10 text-text-muted mx-auto opacity-50" />
+              <p className="text-sm text-text-muted">
+                No sessions scheduled for this course yet.
+              </p>
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => setScheduleModalOpen(true)}
+              >
+                Schedule First Session
+              </Button>
+            </div>
+          ) : (
+            <div className="divide-y divide-border-default">
+              {sessions
+                .filter(
+                  (s) => statusFilter === "all" || s.status === statusFilter,
+                )
+                .slice()
+                .sort(
+                  (a, b) =>
+                    new Date(a.startsAt).getTime() -
+                    new Date(b.startsAt).getTime(),
+                )
+                .map((sess) => {
+                  const isCancelled = sess.status === "cancelled";
+                  return (
+                    <div
+                      key={sess.id}
+                      className="p-4 sm:p-5 hover:bg-surface-subtle/30 transition-colors flex flex-col md:flex-row md:items-start justify-between gap-3.5"
+                    >
+                      <div className="space-y-2 max-w-2xl">
+                        <div className="flex items-center gap-2.5">
+                          {scheduleView === "week" && (
+                            <span className="text-xs text-text-accent font-semibold font-mono">
+                              {publishedWeeks.find(
+                                (w) => w.id === sess.curriculumWeekId,
+                              )?.title ?? "Published week"}
+                            </span>
+                          )}
+                          <h3 className="text-base font-bold text-text-primary">
+                            {sess.title}
+                          </h3>
+                          <span
+                            className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold uppercase tracking-wider ${
+                              sess.status === "scheduled"
+                                ? "bg-status-success/15 text-status-success border border-status-success/30"
+                                : isCancelled
+                                  ? "bg-status-danger/15 text-status-danger border border-status-danger/30"
+                                  : "bg-surface-subtle text-text-muted border border-border-default"
+                            }`}
+                          >
+                            {sess.status}
+                          </span>
+                          {sess.reschedules && sess.reschedules.length > 0 && (
+                            <span className="text-xs text-status-warning font-medium">
+                              (Rescheduled {sess.reschedules.length}x)
+                            </span>
+                          )}
+                        </div>
 
-                    <div className="flex flex-wrap items-center gap-4 text-xs text-text-muted">
-                      <span className="flex items-center gap-1.5">
-                        <Clock className="h-3.5 w-3.5 text-action-primary" />
-                        <span>
-                          {new Date(sess.startsAt).toLocaleString()} —{" "}
-                          {new Date(sess.endsAt).toLocaleTimeString()}
-                        </span>
-                      </span>
-                      <a
-                        href={sess.meetingUrl}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="inline-flex items-center gap-1 font-semibold text-action-primary hover:underline"
-                      >
-                        <Video className="h-3.5 w-3.5" />
-                        <span>Meeting Room</span>
-                        <ExternalLink className="h-3 w-3 opacity-60" />
-                      </a>
-                    </div>
-
-                    {/* Recordings */}
-                    {sess.recordings && sess.recordings.length > 0 && (
-                      <div className="pt-2 text-xs text-text-muted space-y-1">
-                        <span className="font-semibold text-text-primary block text-[11px]">
-                          Published Recordings:
-                        </span>
-                        {sess.recordings.map((rec) => (
+                        <div className="flex flex-wrap items-center gap-4 text-xs sm:text-sm text-text-muted">
+                          <span className="flex items-center gap-1.5">
+                            <Clock className="h-4 w-4 text-action-primary shrink-0" />
+                            <span>
+                              {new Date(sess.startsAt).toLocaleString()} —{" "}
+                              {new Date(sess.endsAt).toLocaleTimeString()}
+                            </span>
+                          </span>
                           <a
-                            key={rec.id}
-                            href={rec.url}
+                            href={sess.meetingUrl}
                             target="_blank"
                             rel="noreferrer"
-                            className="inline-flex items-center gap-1.5 text-action-primary hover:underline text-[11px] mr-3"
+                            className="inline-flex items-center gap-1 font-semibold text-action-primary hover:underline"
                           >
-                            <Film className="h-3.5 w-3.5" />
-                            <span>{rec.title}</span>
+                            <Video className="h-4 w-4 shrink-0" />
+                            <span>Meeting Room</span>
+                            <ExternalLink className="h-3.5 w-3.5 opacity-60" />
                           </a>
-                        ))}
+                        </div>
+
+                        {/* Recordings */}
+                        {sess.recordings && sess.recordings.length > 0 && (
+                          <div className="pt-2 text-xs text-text-muted space-y-1">
+                            <span className="font-semibold text-text-primary block text-xs">
+                              Published Recordings:
+                            </span>
+                            {sess.recordings.map((rec) => (
+                              <a
+                                key={rec.id}
+                                href={rec.url}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="inline-flex items-center gap-1.5 text-action-primary hover:underline text-xs mr-3"
+                              >
+                                <Film className="h-3.5 w-3.5" />
+                                <span>{rec.title}</span>
+                              </a>
+                            ))}
+                          </div>
+                        )}
                       </div>
-                    )}
-                  </div>
 
-                  {/* Instructor Actions */}
-                  <div className="flex flex-wrap md:flex-col gap-2 shrink-0">
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      onClick={() => setAttendanceModalSession(sess)}
-                      className="gap-1.5 text-xs"
-                    >
-                      <Users className="h-3.5 w-3.5 text-action-primary" />
-                      <span>Attendance Sheet</span>
-                    </Button>
-
-                    {!isCancelled && (
-                      <>
+                      {/* Instructor Actions */}
+                      <div className="flex flex-wrap md:flex-row gap-2 shrink-0">
                         <Button
-                          variant="quiet"
+                          variant="secondary"
                           size="sm"
-                          onClick={() => {
-                            setRescheduleModalSession(sess);
-                            setNewStartsAt(new Date(sess.startsAt).toISOString().slice(0, 16));
-                            setNewEndsAt(new Date(sess.endsAt).toISOString().slice(0, 16));
-                          }}
+                          onClick={() => setAttendanceModalSession(sess)}
                           className="gap-1.5 text-xs"
                         >
-                          <Edit3 className="h-3.5 w-3.5" />
-                          <span>Reschedule</span>
+                          <Users className="h-3.5 w-3.5 text-action-primary" />
+                          <span>Attendance Sheet</span>
                         </Button>
 
-                        <Button
-                          variant="quiet"
-                          size="sm"
-                          onClick={() => setRecordingModalSession(sess)}
-                          className="gap-1.5 text-xs text-action-primary"
-                        >
-                          <Film className="h-3.5 w-3.5" />
-                          <span>Add Recording</span>
-                        </Button>
+                        {!isCancelled && (
+                          <>
+                            <Button
+                              variant="quiet"
+                              size="sm"
+                              onClick={() => {
+                                setRescheduleModalSession(sess);
+                                setNewStartsAt(
+                                  dateTimeLocal(sess.startsAt),
+                                );
+                                setNewEndsAt(
+                                  dateTimeLocal(sess.endsAt),
+                                );
+                              }}
+                              className="gap-1.5 text-xs"
+                            >
+                              <Edit3 className="h-3.5 w-3.5" />
+                              <span>Reschedule</span>
+                            </Button>
 
-                        <Button
-                          variant="quiet"
-                          size="sm"
-                          onClick={() => setCancelModalSession(sess)}
-                          className="gap-1.5 text-xs text-status-danger"
-                        >
-                          <XCircle className="h-3.5 w-3.5" />
-                          <span>Cancel</span>
-                        </Button>
-                      </>
-                    )}
+                            <Button
+                              variant="quiet"
+                              size="sm"
+                              onClick={() => setRecordingModalSession(sess)}
+                              className="gap-1.5 text-xs text-action-primary"
+                            >
+                              <Film className="h-3.5 w-3.5" />
+                              <span>Add Recording</span>
+                            </Button>
+
+                            <Button
+                              variant="quiet"
+                              size="sm"
+                              onClick={() => setCancelModalSession(sess)}
+                              className="gap-1.5 text-xs text-status-danger"
+                            >
+                              <XCircle className="h-3.5 w-3.5" />
+                              <span>Cancel</span>
+                            </Button>
+                          </>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+            </div>
+          )}
+        </section>
+        <aside className="space-y-5 xl:sticky xl:top-24 self-start">
+          <section className="academy-card overflow-hidden">
+            <div className="border-b border-border-default p-4 sm:p-5">
+              <h2 className="font-display text-base font-bold">
+                Classroom follow-up
+              </h2>
+              <p className="mt-1 text-xs text-text-muted">
+                Actions from completed live classes.
+              </p>
+            </div>
+            {sessions
+              ?.filter((s) => s.status === "completed")
+              .map((session) => (
+                <article
+                  className="border-b border-border-default p-4 sm:p-5"
+                  key={session.id}
+                >
+                  <h3 className="text-sm font-bold text-text-primary">{session.title}</h3>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <button
+                      className="academy-outline h-9 text-xs sm:text-sm font-medium"
+                      onClick={() => setAttendanceModalSession(session)}
+                    >
+                      View attendance
+                    </button>
+                    <button
+                      className="academy-outline h-9 text-xs sm:text-sm font-medium"
+                      onClick={() => setRecordingModalSession(session)}
+                    >
+                      {session.recordings.length
+                        ? "Manage replay"
+                        : "Publish replay"}
+                    </button>
                   </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
+                </article>
+              ))}
+            {!sessions?.some((s) => s.status === "completed") && (
+              <p className="p-4 sm:p-5 text-xs text-text-muted">
+                No completed classes to follow up.
+              </p>
+            )}
+            <p className="p-4 text-xs leading-relaxed text-text-muted border-t border-border-default">
+              Attendance shows join records only. Learners without a record are
+              not automatically marked absent.
+            </p>
+          </section>
+          <section className="rounded-xl border border-action-primary/30 bg-surface-gold p-4 sm:p-5">
+            <h3 className="text-xs font-bold text-text-accent uppercase tracking-wider">
+              After a live class
+            </h3>
+            <p className="mt-1.5 text-xs sm:text-sm leading-relaxed text-text-accent">
+              Publish a replay when the recording is ready. Replays are linked
+              to the session they came from.
+            </p>
+          </section>
+        </aside>
       </div>
 
       {/* Schedule Session Modal */}
-      {scheduleModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
-          <div className="w-full max-w-lg rounded-card border border-border-default bg-surface-raised p-6 shadow-xl space-y-6">
-            <div className="flex items-center justify-between pb-4 border-b border-border-default">
-              <div className="flex items-center gap-2">
-                <Calendar className="h-5 w-5 text-action-primary" />
-                <h3 className="text-base font-bold text-text-primary">
-                  Schedule Class Session
-                </h3>
-              </div>
-              <button
-                type="button"
-                onClick={() => setScheduleModalOpen(false)}
-                className="text-text-muted hover:text-text-primary text-sm font-semibold"
+      <Dialog open={scheduleModalOpen} onOpenChange={setScheduleModalOpen}>
+        <DialogContent className="max-h-[90vh] max-w-[570px] overflow-y-auto">
+          <p className="text-xs font-bold uppercase tracking-wider text-action-primary">
+            New live class
+          </p>
+          <DialogTitle className="font-display mt-1 text-lg">
+            Schedule a cohort session
+          </DialogTitle>
+          <DialogDescription className="mt-1 text-xs">
+            Sessions are attached to a published week in the selected course.
+          </DialogDescription>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (
+                !newTitle.trim() ||
+                !newMeetingUrl.trim() ||
+                !newWeekId.trim()
+              ) {
+                setFeedbackError(
+                  "Please provide title, meeting link, and curriculum week ID.",
+                );
+                return;
+              }
+
+              createSessionMutation.mutate({
+                curriculumWeekId: newWeekId.trim(),
+                title: newTitle.trim(),
+                meetingUrl: newMeetingUrl.trim(),
+                startsAt: new Date(newStartsAt).toISOString(),
+                endsAt: new Date(newEndsAt).toISOString(),
+              });
+            }}
+            className="mt-5 space-y-4 text-xs"
+          >
+            <div>
+              <label
+                htmlFor="session-course"
+                className="mb-1.5 block font-semibold"
               >
-                ✕
-              </button>
+                Course
+              </label>
+              <Input
+                id="session-course"
+                value={
+                  courses?.find((course) => course.id === effectiveCourseId)
+                    ?.name || ""
+                }
+                readOnly
+              />
+            </div>
+            <div>
+              <label
+                htmlFor="session-week"
+                className="block font-semibold text-text-primary mb-1.5"
+              >
+                Published curriculum week *
+              </label>
+              {publishedWeeks.length > 0 ? (
+                <select
+                  id="session-week"
+                  className="w-full rounded-control border border-border-default bg-surface-card px-3 py-2 text-sm text-text-primary academy-select focus:outline-none focus:ring-2 focus:ring-action-primary/20"
+                  value={newWeekId}
+                  onChange={(e) => setNewWeekId(e.target.value)}
+                  required
+                >
+                  <option value="">Select curriculum week...</option>
+                  {publishedWeeks.map((w) => (
+                    <option key={w.id} value={w.id}>
+                      {w.title}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <p role="status" className="text-xs text-text-secondary">
+                  {curriculumError
+                    ? "Published curriculum is unavailable. Check your course access."
+                    : "This course has no published curriculum weeks available for scheduling."}
+                </p>
+              )}
             </div>
 
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                if (!newTitle.trim() || !newMeetingUrl.trim() || !newWeekId.trim()) {
-                  setFeedbackError("Please provide title, meeting link, and curriculum week ID.");
-                  return;
+            <div>
+              <label
+                htmlFor="session-title"
+                className="block font-semibold text-text-primary mb-1.5"
+              >
+                Class title *
+              </label>
+              <Input
+                id="session-title"
+                placeholder="e.g. Concurrency Clinic & Channel Communication"
+                value={newTitle}
+                onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+                  setNewTitle(e.target.value)
                 }
+                required
+              />
+            </div>
 
-                createSessionMutation.mutate({
-                  curriculumWeekId: newWeekId.trim(),
-                  title: newTitle.trim(),
-                  meetingUrl: newMeetingUrl.trim(),
-                  startsAt: new Date(newStartsAt).toISOString(),
-                  endsAt: new Date(newEndsAt).toISOString(),
-                });
-              }}
-              className="space-y-4 text-xs"
-            >
-              <div>
-                <label className="block font-semibold text-text-muted uppercase tracking-wider mb-1.5">
-                  Curriculum Week *
-                </label>
-                {publishedCurriculum?.weeks && publishedCurriculum.weeks.length > 0 ? (
-                  <select
-                    className="w-full rounded-control border border-border-default bg-surface-base px-3 py-2 text-sm text-text-primary focus:outline-none focus:ring-2 focus:ring-action-primary/20"
-                    value={newWeekId}
-                    onChange={(e) => setNewWeekId(e.target.value)}
-                    required
-                  >
-                    <option value="">Select curriculum week...</option>
-                    {publishedCurriculum.weeks.map((w) => (
-                      <option key={w.id} value={w.id}>
-                        {w.title}
-                      </option>
-                    ))}
-                  </select>
-                ) : (
-                  <Input
-                    placeholder="Enter curriculum week UUID (e.g. w0000000-...)"
-                    value={newWeekId}
-                    onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
-                      setNewWeekId(e.target.value)
-                    }
-                    required
-                  />
-                )}
-              </div>
+            <div>
+              <label
+                htmlFor="session-meeting"
+                className="block font-semibold text-text-primary mb-1.5"
+              >
+                Secure meeting URL *
+              </label>
+              <Input
+                id="session-meeting"
+                type="url"
+                placeholder="https://meet.google.com/abc-defg-hij"
+                value={newMeetingUrl}
+                onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+                  setNewMeetingUrl(e.target.value)
+                }
+                required
+              />
+            </div>
 
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="block font-semibold text-text-muted uppercase tracking-wider mb-1.5">
-                  Session Title *
+                <label
+                  htmlFor="session-start"
+                  className="block font-semibold text-text-primary mb-1.5"
+                >
+                  Start date & time *
                 </label>
                 <Input
-                  placeholder="e.g. Concurrency Clinic & Channel Communication"
-                  value={newTitle}
+                  id="session-start"
+                  type="datetime-local"
+                  value={newStartsAt}
                   onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
-                    setNewTitle(e.target.value)
+                    setNewStartsAt(e.target.value)
                   }
                   required
                 />
               </div>
-
               <div>
-                <label className="block font-semibold text-text-muted uppercase tracking-wider mb-1.5">
-                  Meeting URL *
+                <label
+                  htmlFor="session-end"
+                  className="block font-semibold text-text-primary mb-1.5"
+                >
+                  End date & time *
                 </label>
                 <Input
-                  type="url"
-                  placeholder="https://meet.google.com/abc-defg-hij"
-                  value={newMeetingUrl}
+                  id="session-end"
+                  type="datetime-local"
+                  value={newEndsAt}
                   onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
-                    setNewMeetingUrl(e.target.value)
+                    setNewEndsAt(e.target.value)
                   }
                   required
                 />
               </div>
+            </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block font-semibold text-text-muted uppercase tracking-wider mb-1.5">
-                    Starts At *
-                  </label>
-                  <Input
-                    type="datetime-local"
-                    value={newStartsAt}
-                    onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
-                      setNewStartsAt(e.target.value)
-                    }
-                    required
-                  />
-                </div>
-                <div>
-                  <label className="block font-semibold text-text-muted uppercase tracking-wider mb-1.5">
-                    Ends At *
-                  </label>
-                  <Input
-                    type="datetime-local"
-                    value={newEndsAt}
-                    onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
-                      setNewEndsAt(e.target.value)
-                    }
-                    required
-                  />
-                </div>
-              </div>
-
-              <div className="flex items-center justify-end gap-3 pt-4 border-t border-border-default">
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => setScheduleModalOpen(false)}
-                >
-                  Cancel
-                </Button>
-                <Button
-                  type="submit"
-                  variant="primary"
-                  size="sm"
-                  disabled={createSessionMutation.isPending}
-                >
-                  {createSessionMutation.isPending ? "Scheduling..." : "Schedule Session"}
-                </Button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+            <div className="flex items-center justify-end gap-3 pt-4 border-t border-border-default">
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={() => setScheduleModalOpen(false)}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                variant="primary"
+                className="academy-dark-button"
+                size="sm"
+                disabled={
+                  createSessionMutation.isPending ||
+                  !publishedWeeks.length
+                }
+              >
+                {createSessionMutation.isPending
+                  ? "Scheduling..."
+                  : "Save session"}
+              </Button>
+            </div>
+          </form>
+        </DialogContent>
+      </Dialog>
 
       {/* Live Attendance Roster Modal */}
       {attendanceModalSession && (
@@ -706,7 +949,21 @@ export default function InstructorSessionsPage() {
               </button>
             </div>
 
-            {rosterLoading ? (
+            {attendanceError ? (
+              <div role="alert" className="text-xs text-status-danger">
+                <p>
+                  {isForbiddenError(attendanceError)
+                    ? "Teaching access required to view attendance."
+                    : "Unable to load attendance records."}
+                </p>
+                <button
+                  className="academy-outline mt-2"
+                  onClick={() => void refetchAttendance()}
+                >
+                  Try again
+                </button>
+              </div>
+            ) : rosterLoading ? (
               <div className="p-8 text-center text-xs text-text-muted">
                 Loading attendance records...
               </div>
@@ -725,16 +982,19 @@ export default function InstructorSessionsPage() {
                       <strong className="block text-text-primary">
                         {entry.learner.firstName} {entry.learner.lastName}
                       </strong>
-                      <span className="font-mono text-[10px] text-text-muted">
+                      <span className="font-mono text-xs text-text-muted">
                         Learner ID: {entry.learner.userId}
                       </span>
                     </div>
-                    <div className="text-right text-[11px] text-text-muted">
+                    <div className="text-right text-xs text-text-muted">
                       <span className="text-status-success font-medium block">
                         Attended
                       </span>
                       <span>
-                        Joined {new Date(entry.attendance.firstJoinedAt).toLocaleTimeString()}
+                        Joined{" "}
+                        {new Date(
+                          entry.attendance.firstJoinedAt,
+                        ).toLocaleTimeString()}
                       </span>
                     </div>
                   </div>
@@ -833,10 +1093,13 @@ export default function InstructorSessionsPage() {
                 <Button
                   type="submit"
                   variant="primary"
+                  className="academy-dark-button"
                   size="sm"
                   disabled={rescheduleMutation.isPending}
                 >
-                  {rescheduleMutation.isPending ? "Updating..." : "Confirm Reschedule"}
+                  {rescheduleMutation.isPending
+                    ? "Updating..."
+                    : "Confirm Reschedule"}
                 </Button>
               </div>
             </form>
@@ -905,7 +1168,9 @@ export default function InstructorSessionsPage() {
                   size="sm"
                   disabled={cancelMutation.isPending}
                 >
-                  {cancelMutation.isPending ? "Cancelling..." : "Confirm Cancel"}
+                  {cancelMutation.isPending
+                    ? "Cancelling..."
+                    : "Confirm Cancel"}
                 </Button>
               </div>
             </form>
@@ -988,10 +1253,13 @@ export default function InstructorSessionsPage() {
                 <Button
                   type="submit"
                   variant="primary"
+                  className="academy-dark-button"
                   size="sm"
                   disabled={publishRecordingMutation.isPending}
                 >
-                  {publishRecordingMutation.isPending ? "Publishing..." : "Publish Recording"}
+                  {publishRecordingMutation.isPending
+                    ? "Publishing..."
+                    : "Publish Recording"}
                 </Button>
               </div>
             </form>

@@ -185,7 +185,7 @@ export const Select = React.forwardRef<HTMLSelectElement, SelectProps>(
         aria-describedby={describedBy}
         aria-required={field?.required ? "true" : undefined}
         className={cn(
-          "flex h-10 w-full rounded-control border bg-surface-raised px-3 py-2 text-sm text-text-primary transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring disabled:cursor-not-allowed disabled:opacity-50",
+          "flex h-10 w-full rounded-control border bg-surface-raised px-3 py-2 text-sm text-text-primary transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring disabled:cursor-not-allowed disabled:opacity-50 academy-select",
           isError
             ? "border-status-danger focus-visible:ring-status-danger"
             : "border-border-default hover:border-text-muted/40",

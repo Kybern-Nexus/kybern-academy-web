@@ -162,6 +162,172 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/academy/qa/courses/{courseID}/enrollments": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Session-bound 256-bit base64url synchronizer token. */
+                "X-CSRF-Token": components["parameters"]["CSRFToken"];
+            };
+            path: {
+                courseID: components["parameters"]["CourseID"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create an isolated development QA enrollment fixture
+         * @description Available only when APP_ENV=development and ACADEMY_QA_FIXTURES_ENABLED=true. Requires academy.enrollment.administer, an eligible existing user, a published course in an active qa- cohort, and capacity. Repeated requests return the existing enrollment. No charge, payment, or receipt is created. Admission state and reservation marker are explicitly QA fixtures, not evidence of settlement. Production does not register this route.
+         */
+        post: operations["createDevelopmentQAEnrollment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/academy/cohorts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List administrator accessible cohorts across lifecycle states */
+        get: operations["listAdminCohorts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/academy/cohorts/{cohortID}/courses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                cohortID: components["parameters"]["CohortID"];
+            };
+            cookie?: never;
+        };
+        /** List administrator accessible courses across lifecycle states */
+        get: operations["listAdminCourses"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/academy/teaching/cohorts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List actively assigned teaching cohorts across lifecycle states */
+        get: operations["listTeachingCohorts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/academy/teaching/cohorts/{cohortID}/courses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                cohortID: components["parameters"]["CohortID"];
+            };
+            cookie?: never;
+        };
+        /** List actively assigned teaching courses across lifecycle states */
+        get: operations["listTeachingCourses"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/academy/cohorts/{cohortID}/schedule": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Session-bound 256-bit base64url synchronizer token. */
+                "X-CSRF-Token": components["parameters"]["CSRFToken"];
+            };
+            path: {
+                cohortID: components["parameters"]["CohortID"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Edit the schedule of a draft cohort before any courses exist
+         * @description Requires academy.cohort.administer and expectedUpdatedAt. Rejects stale updates, non-draft cohorts, and cohorts with existing courses.
+         */
+        put: operations["updateCohortSchedule"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/academy/cohorts/{cohortID}/close-applications": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Session-bound 256-bit base64url synchronizer token. */
+                "X-CSRF-Token": components["parameters"]["CSRFToken"];
+            };
+            path: {
+                cohortID: components["parameters"]["CohortID"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Close cohort applications */
+        post: operations["closeCohortApplications"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/academy/cohorts/{cohortID}/start": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Session-bound 256-bit base64url synchronizer token. */
+                "X-CSRF-Token": components["parameters"]["CSRFToken"];
+            };
+            path: {
+                cohortID: components["parameters"]["CohortID"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Activate a cohort after applications have closed */
+        post: operations["startCohort"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/academy/cohorts/{cohortID}/open-applications": {
         parameters: {
             query?: never;
@@ -187,16 +353,14 @@ export interface paths {
     "/v1/academy/courses/{courseID}/curricula": {
         parameters: {
             query?: never;
-            header: {
-                /** @description Session-bound 256-bit base64url synchronizer token. */
-                "X-CSRF-Token": components["parameters"]["CSRFToken"];
-            };
+            header?: never;
             path: {
                 courseID: components["parameters"]["CourseID"];
             };
             cookie?: never;
         };
-        get?: never;
+        /** List curriculum versions newest first for reviewers or assigned instructors */
+        get: operations["listCourseCurricula"];
         put?: never;
         /** Create a blank draft or clone an approved source as a new draft */
         post: operations["createCurriculumVersion"];
@@ -237,7 +401,10 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** Read curriculum weeks and materials for instructor editing or review */
+        /**
+         * Read curriculum weeks and materials for assigned instructors or reviewers
+         * @description Requires curriculum-management permission and an active assignment to the exact course. Assigned instructors may read versions created by other instructors; editing remains restricted to the version owner. Curriculum reviewers may read non-draft versions.
+         */
         get: operations["getCurriculumVersionContent"];
         /**
          * Atomically replace an instructor-owned editable curriculum snapshot
@@ -4718,6 +4885,32 @@ export interface components {
                 enrollments: components["schemas"]["LearnerEnrollment"][];
             };
         };
+        UpdateCohortScheduleRequest: {
+            /** Format: date-time */
+            expectedUpdatedAt: string;
+            /** Format: date-time */
+            applicationsOpenAt: string;
+            /** Format: date-time */
+            applicationsCloseAt: string;
+            /** Format: date-time */
+            startsAt: string;
+            /** Format: date-time */
+            endsAt: string;
+        };
+        CreateQAEnrollmentRequest: {
+            userId: components["schemas"]["UUID"];
+        };
+        QAEnrollmentSuccess: {
+            data: {
+                enrollment: components["schemas"]["Enrollment"];
+                /** @enum {boolean} */
+                qaFixture: true;
+            };
+        };
+        CurriculumListSuccess: {
+            data: components["schemas"]["CurriculumVersion"][];
+            meta: components["schemas"]["PageMeta"];
+        };
         CohortListSuccess: {
             data: components["schemas"]["Cohort"][];
             meta: components["schemas"]["PageMeta"];
@@ -5837,6 +6030,255 @@ export interface operations {
             503: components["responses"]["AcademyUnavailable"];
         };
     };
+    createDevelopmentQAEnrollment: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Session-bound 256-bit base64url synchronizer token. */
+                "X-CSRF-Token": components["parameters"]["CSRFToken"];
+            };
+            path: {
+                courseID: components["parameters"]["CourseID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateQAEnrollmentRequest"];
+            };
+        };
+        responses: {
+            /** @description The test enrollment exists and is active. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QAEnrollmentSuccess"];
+                };
+            };
+            400: components["responses"]["InvalidRequest"];
+            401: components["responses"]["AuthenticationRequired"];
+            403: components["responses"]["BrowserMutationDenied"];
+            404: components["responses"]["AcademyNotFound"];
+            409: components["responses"]["AcademyConflict"];
+            429: components["responses"]["RateLimitExceeded"];
+            503: components["responses"]["AcademyUnavailable"];
+        };
+    };
+    listAdminCohorts: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["PageLimit"];
+                offset?: components["parameters"]["PageOffset"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A stable authorized page with a total count. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CohortListSuccess"];
+                };
+            };
+            400: components["responses"]["InvalidRequest"];
+            401: components["responses"]["AuthenticationRequired"];
+            403: components["responses"]["BrowserMutationDenied"];
+            429: components["responses"]["RateLimitExceeded"];
+            503: components["responses"]["AcademyUnavailable"];
+        };
+    };
+    listAdminCourses: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["PageLimit"];
+                offset?: components["parameters"]["PageOffset"];
+            };
+            header?: never;
+            path: {
+                cohortID: components["parameters"]["CohortID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A stable authorized page with a total count. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CourseListSuccess"];
+                };
+            };
+            400: components["responses"]["InvalidRequest"];
+            401: components["responses"]["AuthenticationRequired"];
+            403: components["responses"]["BrowserMutationDenied"];
+            429: components["responses"]["RateLimitExceeded"];
+            503: components["responses"]["AcademyUnavailable"];
+        };
+    };
+    listTeachingCohorts: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["PageLimit"];
+                offset?: components["parameters"]["PageOffset"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A stable authorized page with a total count. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CohortListSuccess"];
+                };
+            };
+            400: components["responses"]["InvalidRequest"];
+            401: components["responses"]["AuthenticationRequired"];
+            403: components["responses"]["BrowserMutationDenied"];
+            429: components["responses"]["RateLimitExceeded"];
+            503: components["responses"]["AcademyUnavailable"];
+        };
+    };
+    listTeachingCourses: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["PageLimit"];
+                offset?: components["parameters"]["PageOffset"];
+            };
+            header?: never;
+            path: {
+                cohortID: components["parameters"]["CohortID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A stable authorized page with a total count. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CourseListSuccess"];
+                };
+            };
+            400: components["responses"]["InvalidRequest"];
+            401: components["responses"]["AuthenticationRequired"];
+            403: components["responses"]["BrowserMutationDenied"];
+            429: components["responses"]["RateLimitExceeded"];
+            503: components["responses"]["AcademyUnavailable"];
+        };
+    };
+    updateCohortSchedule: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Session-bound 256-bit base64url synchronizer token. */
+                "X-CSRF-Token": components["parameters"]["CSRFToken"];
+            };
+            path: {
+                cohortID: components["parameters"]["CohortID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateCohortScheduleRequest"];
+            };
+        };
+        responses: {
+            /** @description The cohort lifecycle transition completed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CohortSuccess"];
+                };
+            };
+            400: components["responses"]["InvalidRequest"];
+            401: components["responses"]["AuthenticationRequired"];
+            403: components["responses"]["BrowserMutationDenied"];
+            409: components["responses"]["AcademyConflict"];
+            429: components["responses"]["RateLimitExceeded"];
+            503: components["responses"]["AcademyUnavailable"];
+        };
+    };
+    closeCohortApplications: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Session-bound 256-bit base64url synchronizer token. */
+                "X-CSRF-Token": components["parameters"]["CSRFToken"];
+            };
+            path: {
+                cohortID: components["parameters"]["CohortID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The cohort lifecycle transition completed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CohortSuccess"];
+                };
+            };
+            400: components["responses"]["InvalidRequest"];
+            401: components["responses"]["AuthenticationRequired"];
+            403: components["responses"]["BrowserMutationDenied"];
+            409: components["responses"]["AcademyConflict"];
+            429: components["responses"]["RateLimitExceeded"];
+            503: components["responses"]["AcademyUnavailable"];
+        };
+    };
+    startCohort: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Session-bound 256-bit base64url synchronizer token. */
+                "X-CSRF-Token": components["parameters"]["CSRFToken"];
+            };
+            path: {
+                cohortID: components["parameters"]["CohortID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The cohort lifecycle transition completed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CohortSuccess"];
+                };
+            };
+            400: components["responses"]["InvalidRequest"];
+            401: components["responses"]["AuthenticationRequired"];
+            403: components["responses"]["BrowserMutationDenied"];
+            409: components["responses"]["AcademyConflict"];
+            429: components["responses"]["RateLimitExceeded"];
+            503: components["responses"]["AcademyUnavailable"];
+        };
+    };
     openCohortApplications: {
         parameters: {
             query?: never;
@@ -5864,6 +6306,36 @@ export interface operations {
             401: components["responses"]["AuthenticationRequired"];
             403: components["responses"]["BrowserMutationDenied"];
             409: components["responses"]["AcademyConflict"];
+            429: components["responses"]["RateLimitExceeded"];
+            503: components["responses"]["AcademyUnavailable"];
+        };
+    };
+    listCourseCurricula: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["PageLimit"];
+                offset?: components["parameters"]["PageOffset"];
+            };
+            header?: never;
+            path: {
+                courseID: components["parameters"]["CourseID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Authorized curriculum versions with pagination metadata. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CurriculumListSuccess"];
+                };
+            };
+            400: components["responses"]["InvalidRequest"];
+            401: components["responses"]["AuthenticationRequired"];
+            403: components["responses"]["BrowserMutationDenied"];
             429: components["responses"]["RateLimitExceeded"];
             503: components["responses"]["AcademyUnavailable"];
         };

@@ -2,7 +2,8 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import * as React from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import ConfirmPage, { resetHashTokenSnapshotForTesting } from "./page";
+import ConfirmPage from "./page";
+import { resetHashTokenSnapshotForTesting } from "@/lib/auth/application-link";
 import * as academyApi from "@/lib/api/academy";
 import * as csrfModule from "@/lib/auth/csrf";
 import { KybernApiError } from "@/lib/errors";
@@ -25,7 +26,7 @@ function renderWithClient(ui: React.ReactElement) {
     },
   });
   return render(
-    <QueryClientProvider client={queryClient}>{ui}</QueryClientProvider>
+    <QueryClientProvider client={queryClient}>{ui}</QueryClientProvider>,
   );
 }
 
@@ -79,7 +80,7 @@ describe("ConfirmPage (/apply/confirm)", () => {
     expect(window.history.replaceState).toHaveBeenCalledWith(
       null,
       "",
-      "/apply/confirm"
+      "/apply/confirm",
     );
 
     // Must call API with parsed token
@@ -108,7 +109,7 @@ describe("ConfirmPage (/apply/confirm)", () => {
 
     await waitFor(() => {
       expect(mockReplace).toHaveBeenCalledWith(
-        "/apply/application?cohortId=cohort-123&courseId=course-456"
+        "/apply/application?cohortId=cohort-123&courseId=course-456",
       );
     });
   });
@@ -124,11 +125,11 @@ describe("ConfirmPage (/apply/confirm)", () => {
 
     await waitFor(() => {
       expect(
-        screen.getByText("This access link is invalid or has expired")
+        screen.getByText("This access link is invalid or has expired"),
       ).toBeInTheDocument();
       expect(screen.getByText("Invalid Link")).toBeInTheDocument();
       expect(
-        screen.getByRole("button", { name: /request new access link/i })
+        screen.getByRole("button", { name: /request new access link/i }),
       ).toBeInTheDocument();
     });
   });
@@ -144,7 +145,7 @@ describe("ConfirmPage (/apply/confirm)", () => {
 
     await waitFor(() => {
       expect(
-        screen.getByText("This access link is invalid or has expired")
+        screen.getByText("This access link is invalid or has expired"),
       ).toBeInTheDocument();
     });
   });
@@ -161,7 +162,7 @@ describe("ConfirmPage (/apply/confirm)", () => {
 
     await waitFor(() => {
       expect(
-        screen.getByText("This access link is invalid or has expired")
+        screen.getByText("This access link is invalid or has expired"),
       ).toBeInTheDocument();
     });
   });
@@ -175,14 +176,14 @@ describe("ConfirmPage (/apply/confirm)", () => {
         status: 400,
         code: "INVALID_TOKEN",
         message: "Token is invalid or expired.",
-      })
+      }),
     );
 
     renderWithClient(<ConfirmPage />);
 
     await waitFor(() => {
       expect(
-        screen.getByText("This access link is invalid or has expired")
+        screen.getByText("This access link is invalid or has expired"),
       ).toBeInTheDocument();
       expect(screen.getByText("Invalid Link")).toBeInTheDocument();
     });
@@ -200,18 +201,18 @@ describe("ConfirmPage (/apply/confirm)", () => {
         status: 503,
         code: "SERVICE_UNAVAILABLE",
         message: "Database unavailable",
-      })
+      }),
     );
 
     renderWithClient(<ConfirmPage />);
 
     await waitFor(() => {
       expect(
-        screen.getByText("We couldn’t verify your access link right now")
+        screen.getByText("We couldn’t verify your access link right now"),
       ).toBeInTheDocument();
       expect(screen.getByText("Service Error")).toBeInTheDocument();
       expect(
-        screen.getByRole("button", { name: /retry verification/i })
+        screen.getByRole("button", { name: /retry verification/i }),
       ).toBeInTheDocument();
     });
 

@@ -41,7 +41,7 @@ function PaymentContent() {
       typeof window !== "undefined"
         ? sessionStorage.getItem("kybern_application_id")
         : null,
-    () => null
+    () => null,
   );
 
   const storedCourseId = React.useSyncExternalStore(
@@ -50,7 +50,7 @@ function PaymentContent() {
       typeof window !== "undefined"
         ? sessionStorage.getItem("kybern_course_id")
         : null,
-    () => null
+    () => null,
   );
 
   React.useEffect(() => {
@@ -69,12 +69,12 @@ function PaymentContent() {
 
   const [isRedirecting, setIsRedirecting] = React.useState<boolean>(false);
   const [reconciling, setReconciling] = React.useState<boolean>(
-    Boolean(isReturningFromProvider)
+    Boolean(isReturningFromProvider),
   );
-  const [outcomeTab, setOutcomeTab] = React.useState<"processing" | "success" | "failed" | "expired">(
-    isReturningFromProvider ? "processing" : "processing"
-  );
-  const [timeRemaining, setTimeRemaining] = React.useState<string>("29:59");
+  const [outcomeTab, setOutcomeTab] = React.useState<
+    "processing" | "success" | "failed" | "expired"
+  >(isReturningFromProvider ? "processing" : "processing");
+  const [timeRemaining, setTimeRemaining] = React.useState<string>("—");
   const [isExpiredTimer, setIsExpiredTimer] = React.useState<boolean>(false);
 
   // Authoritative server-priced checkout
@@ -98,10 +98,7 @@ function PaymentContent() {
   const checkout = checkoutData?.data ?? null;
 
   // Application progress & enrollment reconciliation
-  const {
-    data: progressData,
-    refetch: refetchProgress,
-  } = useQuery({
+  const { data: progressData, refetch: refetchProgress } = useQuery({
     queryKey: ["application-progress", courseId],
     queryFn: () => getApplicationProgress(courseId!),
     enabled: Boolean(courseId),
@@ -129,22 +126,10 @@ function PaymentContent() {
     },
   });
 
-  // Countdown timer for seat reservation (30 minutes window)
+  // Countdown follows the reservation expiry returned by the server.
   React.useEffect(() => {
     if (!progress?.reservation?.expiresAt) {
-      // Default countdown from 30 mins if not provided
-      let secs = 1799;
-      const interval = setInterval(() => {
-        secs = Math.max(0, secs - 1);
-        const mins = String(Math.floor(secs / 60)).padStart(2, "0");
-        const s = String(secs % 60).padStart(2, "0");
-        setTimeRemaining(`${mins}:${s}`);
-        if (secs === 0) {
-          setIsExpiredTimer(true);
-          clearInterval(interval);
-        }
-      }, 1000);
-      return () => clearInterval(interval);
+      return;
     }
 
     const expiryTime = new Date(progress.reservation.expiresAt).getTime();
@@ -156,10 +141,10 @@ function PaymentContent() {
         setTimeRemaining("00:00");
         setIsExpiredTimer(true);
       } else {
-        const minutes = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
+        const minutes = Math.floor(diff / (1000 * 60));
         const seconds = Math.floor((diff % (1000 * 60)) / 1000);
         setTimeRemaining(
-          `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`
+          `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`,
         );
       }
     };
@@ -172,7 +157,8 @@ function PaymentContent() {
   const handleProceedToCheckout = () => {
     if (checkout?.authorizationUrl) {
       if (typeof window !== "undefined") {
-        if (applicationId) sessionStorage.setItem("kybern_application_id", applicationId);
+        if (applicationId)
+          sessionStorage.setItem("kybern_application_id", applicationId);
         if (courseId) sessionStorage.setItem("kybern_course_id", courseId);
       }
       setIsRedirecting(true);
@@ -224,7 +210,7 @@ function PaymentContent() {
   // State 3: Enrollment Complete / Activated (Screen 12)
   if (isEnrolled) {
     return (
-      <div className="mx-auto max-w-4xl px-4 py-10 sm:px-7">
+      <div className="academy-admissions mx-auto max-w-4xl px-4 py-7 sm:px-7">
         <div className="mb-6 flex items-center justify-between">
           <div>
             <p className="text-[10px] font-bold uppercase tracking-[.14em] text-emerald-700">
@@ -239,7 +225,7 @@ function PaymentContent() {
           </span>
         </div>
 
-        <section className="panel mx-auto max-w-[620px] rounded-2xl border border-border-default bg-surface-raised p-6 text-center shadow-[0_1px_2px_rgba(0,0,0,.03)] sm:p-9">
+        <section className="panel mx-auto max-w-[1040px] rounded-2xl border border-border-default bg-surface-raised p-6 text-center shadow-[0_1px_2px_rgba(0,0,0,.03)] sm:p-9">
           <div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-emerald-50 text-emerald-700 dark:bg-emerald-950/30">
             <PartyPopper className="h-6 w-6" aria-hidden="true" />
           </div>
@@ -247,22 +233,27 @@ function PaymentContent() {
           <p className="mt-5 text-[10px] font-bold uppercase tracking-[.14em] text-emerald-700">
             Payment confirmed · place secured
           </p>
-          <h2 className="brand mt-2 text-2xl font-bold tracking-tight text-[#20231f] dark:text-[#f1efe8]">
+          <h2 className="brand mt-2 text-xl font-bold tracking-tight text-[#20231f] dark:text-[#f1efe8]">
             Welcome to your cohort.
           </h2>
           <p className="muted mx-auto mt-3 max-w-md text-xs leading-5 text-text-secondary">
-            Your enrollment is active. We’ve sent one confirmation email with your next steps and cohort schedule.
+            Your enrollment is active. We’ve sent one confirmation email with
+            your next steps and cohort schedule.
           </p>
 
           <div className="mx-auto mt-6 max-w-md rounded-xl border border-border-default bg-surface-subtle/50 p-4 text-left">
             <div className="flex items-center gap-3">
-              <MailCheck className="h-4 w-4 shrink-0 text-[#96762d]" aria-hidden="true" />
+              <MailCheck
+                className="h-4 w-4 shrink-0 text-[#96762d]"
+                aria-hidden="true"
+              />
               <div>
                 <p className="text-xs font-semibold text-text-primary">
                   Check for “Enrollment confirmed”
                 </p>
                 <p className="mt-1 text-[11px] text-text-secondary">
-                  If you’re new, the email includes your password setup link. Existing learners can sign in immediately.
+                  If you’re new, the email includes your password setup link.
+                  Existing learners can sign in immediately.
                 </p>
               </div>
             </div>
@@ -289,7 +280,7 @@ function PaymentContent() {
   // State 4: Returning from Paystack / Outcome States (Screen 11)
   if (reconciling || isReturningFromProvider) {
     return (
-      <div className="mx-auto max-w-4xl px-4 py-10 sm:px-7">
+      <div className="academy-admissions mx-auto max-w-4xl px-4 py-7 sm:px-7">
         <div className="mb-6 flex items-center justify-between">
           <div>
             <p className="text-[10px] font-bold uppercase tracking-[.14em] text-[#9a792d]">
@@ -376,19 +367,19 @@ function PaymentContent() {
                   {outcomeTab === "processing"
                     ? "Checking with the payment provider"
                     : outcomeTab === "success"
-                    ? "Payment verified"
-                    : outcomeTab === "failed"
-                    ? "Payment was not completed"
-                    : "Reservation expired"}
+                      ? "Payment verified"
+                      : outcomeTab === "failed"
+                        ? "Payment was not completed"
+                        : "Reservation expired"}
                 </h3>
                 <p className="muted mt-1 text-xs leading-relaxed text-text-secondary">
                   {outcomeTab === "processing"
                     ? "We have your return signal and are reconciling the authoritative payment result. This can take a moment."
                     : outcomeTab === "success"
-                    ? "The seat reservation is confirmed. Enrollment activation follows, then one enrollment email is sent."
-                    : outcomeTab === "failed"
-                    ? "The Gateway has not confirmed a successful payment. Return to checkout and retry before the seat hold expires."
-                    : "The held seat is released. Your application remains saved. Confirm current course availability before creating a new hold."}
+                      ? "The seat reservation is confirmed. Enrollment activation follows, then one enrollment email is sent."
+                      : outcomeTab === "failed"
+                        ? "The Gateway has not confirmed a successful payment. Return to checkout and retry before the seat hold expires."
+                        : "The held seat is released. Your application remains saved. Confirm current course availability before creating a new hold."}
                 </p>
 
                 <div className="mt-5 flex gap-3">
@@ -433,12 +424,15 @@ function PaymentContent() {
   }
 
   // State 5: Seat Held & Tuition Checkout Handoff (Screens 09 & 10)
-  const isExpired = isExpiredTimer || progress?.reservation?.status === "expired";
-  const courseName = progress?.application?.courseId ? "Cloud Native & Kubernetes" : "Selected Course Track";
+  const isExpired =
+    isExpiredTimer || progress?.reservation?.status === "expired";
+  const courseName = progress?.application?.courseId
+    ? "Selected programme"
+    : "Selected Course Track";
   const amountDue = checkout ? formatCurrency(checkout.amountMinor) : "₦—";
 
   return (
-    <div className="mx-auto max-w-4xl px-4 py-10 sm:px-7">
+    <div className="academy-admissions mx-auto max-w-4xl px-4 py-7 sm:px-7">
       {/* Top Banner (Screen 09 Reserved Notice) */}
       <div className="mb-6 flex items-center justify-between">
         <div>
@@ -464,7 +458,8 @@ function PaymentContent() {
                 Application received · seat temporarily reserved
               </p>
               <p className="mt-1 text-[11px] leading-relaxed text-emerald-900/80 dark:text-emerald-200/70">
-                Your application is saved. Finish tuition checkout before the reservation expires to confirm enrollment.
+                Your application is saved. Finish tuition checkout before the
+                reservation expires to confirm enrollment.
               </p>
             </div>
           </div>
@@ -498,7 +493,8 @@ function PaymentContent() {
               Confirm your tuition plan
             </h2>
             <p className="muted mt-1 text-xs leading-5 text-text-secondary">
-              Kybern calculates the amount from the selected course and payment plan. Your payment is processed safely by Paystack.
+              Kybern calculates the amount from the selected course and payment
+              plan. Your payment is processed safely by Paystack.
             </p>
 
             <div className="mt-5 space-y-3">
@@ -515,7 +511,8 @@ function PaymentContent() {
                     Initial instalment
                   </b>
                   <small className="mt-1 block text-[11px] text-text-secondary leading-snug">
-                    Enables seat confirmation; the remaining schedule is shown after checkout.
+                    Enables seat confirmation; the remaining schedule is shown
+                    after checkout.
                   </small>
                 </div>
                 <b className="ml-auto text-xs font-bold text-text-primary">
@@ -618,7 +615,8 @@ function PaymentContent() {
             )}
 
             <p className="mt-3 text-center text-[10px] leading-4 text-text-muted">
-              Do not close the checkout tab until Paystack returns you to Kybern.
+              Do not close the checkout tab until Paystack returns you to
+              Kybern.
             </p>
           </aside>
         </div>

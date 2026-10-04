@@ -1,6 +1,7 @@
 import { env } from "@/lib/env";
 import { parseErrorResponse } from "@/lib/errors";
-import { getCsrfToken } from "@/lib/auth/csrf";
+import { getCsrfToken, clearCsrfToken } from "@/lib/auth/csrf";
+import { notifySessionExpired } from "@/lib/auth/session-event";
 
 export type HttpMethod = "GET" | "POST" | "PATCH" | "PUT" | "DELETE";
 
@@ -96,6 +97,14 @@ export async function apiClient<T>(
 
   if (!response.ok) {
     const error = await parseErrorResponse(response, requestId);
+    if (
+      response.status === 401 &&
+      !normalizedPath.includes("/v1/auth/login") &&
+      !normalizedPath.includes("/v1/auth/logout")
+    ) {
+      clearCsrfToken();
+      notifySessionExpired();
+    }
     throw error;
   }
 

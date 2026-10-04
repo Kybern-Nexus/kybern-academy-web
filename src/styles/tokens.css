@@ -5,6 +5,9 @@
   --color-surface-subtle: #eae9e2;
   --color-surface-raised: #ffffff;
 
+  --color-surface-inverse: #222620;
+  --color-text-inverse: #ffffff;
+
   /* Text Tokens */
   --color-text-primary: #1e211e;
   --color-text-secondary: #696a62;
@@ -64,4 +67,75 @@ html.dark {
   --color-focus-ring: #b48b32;
 
   color-scheme: dark;
+}
+
+/* Approved Academy HTML palette: paper, cards, and illustration surfaces. */
+:root {
+  --color-surface-paper: #f3f1eb;
+  --color-surface-card: #fffefa;
+  --color-surface-soft: #f0eee8;
+  --color-surface-gold: #f1ead7;
+  --color-surface-sage: #e8ece7;
+  --color-surface-illustration: #e8e5da;
+  --color-border-illustration: #b9b2a1;
+  --color-text-accent: #80672d;
+  --color-text-sage: #59725d;
+  --color-action-highlight: #e4c676;
+}
+.dark {
+  --color-surface-paper: #141612;
+  --color-surface-card: #1c1f1a;
+  --color-surface-soft: #20231f;
+  --color-surface-gold: #302b1d;
+  --color-surface-sage: #252d26;
+  --color-surface-illustration: #292b24;
+  --color-border-illustration: #505044;
+  --color-text-accent: #d9bd73;
+  --color-text-sage: #9bb89f;
+}
+
+:root {
+  --color-illustration-e2c877: #e2c877;
+  --color-illustration-e3c875: #e3c875;
+  --color-illustration-d0a94e: #d0a94e;
+  --color-illustration-d3b661: #d3b661;
+  --color-illustration-34362f: #34362f;
+  --color-illustration-ded9ca: #ded9ca;
+  --color-illustration-91732c: #91732c;
+  --color-illustration-aaa99f: #aaa99f;
+  --color-illustration-98782e: #98782e;
+  --color-illustration-ddd9ce: #ddd9ce;
+  --color-illustration-efede6: #efede6;
+  --color-illustration-e7e3d7: #e7e3d7;
+  --color-illustration-8c7845: #8c7845;
+  --color-illustration-c4b58e: #c4b58e;
+  --color-illustration-49412c: #49412c;
+  --color-illustration-6f6c62: #6f6c62;
+  --color-illustration-71694e: #71694e;
+  --color-illustration-e4e9e3: #e4e9e3;
+  --color-illustration-647764: #647764;
+  --color-illustration-bac9bb: #bac9bb;
+  --color-illustration-405a44: #405a44;
+  --color-illustration-626f63: #626f63;
+  --color-illustration-526453: #526453;
+  --color-illustration-e9e2dc: #e9e2dc;
+  --color-illustration-916f60: #916f60;
+  --color-illustration-cbb7aa: #cbb7aa;
+  --color-illustration-62493e: #62493e;
+  --color-illustration-76665e: #76665e;
+  --color-illustration-755b4f: #755b4f;
+  --color-illustration-d4d0c5: #d4d0c5;
+  --color-illustration-6d6d64: #6d6d64;
+}
+
+/* Approved instructor action colors. */
+:root {
+  --color-instructor-action: #20231f;
+  --color-instructor-action-hover: #383b34;
+  --color-instructor-action-foreground: #ffffff;
+}
+.dark {
+  --color-instructor-action: #c39a3b;
+  --color-instructor-action-hover: #d0a94e;
+  --color-instructor-action-foreground: #20231f;
 }

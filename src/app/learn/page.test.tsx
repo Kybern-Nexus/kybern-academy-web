@@ -23,7 +23,7 @@ function renderWithClient(ui: React.ReactElement) {
     },
   });
   return render(
-    <QueryClientProvider client={queryClient}>{ui}</QueryClientProvider>
+    <QueryClientProvider client={queryClient}>{ui}</QueryClientProvider>,
   );
 }
 
@@ -39,6 +39,8 @@ describe("LearnerDashboardPage", () => {
       sessionId: null,
       isLoading: false,
       isAuthenticated: false,
+      mustChangePassword: false,
+      changeFirstLoginPassword: vi.fn(),
       login: vi.fn(),
       logout: vi.fn(),
       refetchUser: vi.fn(),
@@ -60,6 +62,8 @@ describe("LearnerDashboardPage", () => {
       sessionId: "s1",
       isLoading: false,
       isAuthenticated: true,
+      mustChangePassword: false,
+      changeFirstLoginPassword: vi.fn(),
       login: vi.fn(),
       logout: vi.fn(),
       refetchUser: vi.fn(),
@@ -112,9 +116,13 @@ describe("LearnerDashboardPage", () => {
 
     renderWithClient(<LearnerDashboardPage />);
 
-    expect(await screen.findByText(/Advanced Distributed Systems/i)).toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", {
+        name: /Advanced Distributed Systems/i,
+      }),
+    ).toBeInTheDocument();
     expect(screen.getByText("SYS-401")).toBeInTheDocument();
-    expect(screen.getByText("Fall 2026")).toBeInTheDocument();
+    expect(screen.getAllByText(/Fall 2026/)[0]).toBeInTheDocument();
     expect(screen.getByText(/Active Enrollment/i)).toBeInTheDocument();
   });
 
@@ -130,6 +138,8 @@ describe("LearnerDashboardPage", () => {
       sessionId: "s1",
       isLoading: false,
       isAuthenticated: true,
+      mustChangePassword: false,
+      changeFirstLoginPassword: vi.fn(),
       login: vi.fn(),
       logout: vi.fn(),
       refetchUser: vi.fn(),
@@ -143,7 +153,9 @@ describe("LearnerDashboardPage", () => {
 
     renderWithClient(<LearnerDashboardPage />);
 
-    expect(await screen.findByText(/No course enrollments yet/i)).toBeInTheDocument();
+    expect(
+      await screen.findByText(/No course enrollments yet/i),
+    ).toBeInTheDocument();
     expect(screen.getByText(/Explore Open Cohorts/i)).toBeInTheDocument();
   });
 });

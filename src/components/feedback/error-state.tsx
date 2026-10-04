@@ -8,6 +8,7 @@ export interface ErrorStateProps {
   message?: string;
   requestId?: string;
   onRetry?: () => void;
+  action?: React.ReactNode;
   className?: string;
 }
 
@@ -16,6 +17,7 @@ export function ErrorState({
   message = "An error occurred while loading this section. Please try again.",
   requestId,
   onRetry,
+  action,
   className,
 }: ErrorStateProps) {
   return (
@@ -46,6 +48,7 @@ export function ErrorState({
           </Button>
         </div>
       )}
+      {action && <div className="mt-5">{action}</div>}
     </div>
   );
 }

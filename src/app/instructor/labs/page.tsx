@@ -1,686 +1,771 @@
 "use client";
-
-import * as React from "react";
-import { useRouter } from "next/navigation";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { useAuth } from "@/hooks/use-auth";
+import { useState } from "react";
+import Link from "next/link";
 import {
-  listCohorts,
-  listCohortCourses,
+  useQuery,
+  useQueries,
+  useMutation,
+  useQueryClient,
+} from "@tanstack/react-query";
+import { Plus, Eye, Search, Trophy, Globe2, LockKeyhole } from "lucide-react";
+import {
   listCourseLabs,
   listLabSubmissions,
+  createLab,
+  updateLab,
+  publishLab,
+  archiveLab,
   reviewLabSubmission,
   selectLabWinner,
+  type BreakItLab,
   type LabSubmissionRosterEntry,
 } from "@/lib/api/academy";
-import { InstructorNav } from "@/components/instructor/instructor-nav";
-import { Button } from "@/components/ui/button";
 import {
-  Bug,
-  Award,
-  CheckCircle2,
-  AlertCircle,
-  Clock,
-  User,
-  X,
-  Trophy,
-  ShieldAlert,
-} from "lucide-react";
-import { isKybernApiError } from "@/lib/errors";
-
+  CourseSelection,
+  useTeachingCourse,
+} from "@/components/instructor/course-selection";
+import {
+  InstructorHeader,
+  InstructorMetric,
+  InstructorRequestState,
+  instructorTime,
+} from "@/components/instructor/workspace-parts";
+import {
+  Dialog,
+  DialogContent,
+  DialogTitle,
+  DialogDescription,
+} from "@/components/ui/dialog";
+import type { components } from "@/lib/api/schema";
+const blank = {
+  title: "",
+  scenario: "",
+  brokenArtifact: "",
+  officialSolution: "",
+  opensAt: "",
+  closesAt: "",
+};
+const localDate = (value: string) => {
+  const d = new Date(value);
+  return new Date(d.getTime() - d.getTimezoneOffset() * 60000)
+    .toISOString()
+    .slice(0, 16);
+};
 export default function InstructorLabsPage() {
-  const router = useRouter();
-  const queryClient = useQueryClient();
-  const { isAuthenticated, isLoading: authLoading } = useAuth();
-
-  const [selectedCohortId, setSelectedCohortId] = React.useState<string>("");
-  const [selectedCourseId, setSelectedCourseId] = React.useState<string>("");
-  const [selectedLabId, setSelectedLabId] = React.useState<string>("");
-
-  // Modals state
-  const [reviewingSubmission, setReviewingSubmission] =
-    React.useState<LabSubmissionRosterEntry | null>(null);
-  const [winnerSubmission, setWinnerSubmission] =
-    React.useState<LabSubmissionRosterEntry | null>(null);
-
-  // Review form states
-  const [reviewDecision, setReviewDecision] = React.useState<
-    "accepted" | "changes_requested"
-  >("accepted");
-  const [reviewFeedback, setReviewFeedback] = React.useState<string>("");
-
-  // Winner selection state
-  const [winnerCitation, setWinnerCitation] = React.useState<string>("");
-
-  const [feedbackSuccess, setFeedbackSuccess] = React.useState<string | null>(null);
-  const [feedbackError, setFeedbackError] = React.useState<string | null>(null);
-
-  React.useEffect(() => {
-    if (!authLoading && !isAuthenticated) {
-      router.push("/login?redirect=/instructor/labs");
-    }
-  }, [authLoading, isAuthenticated, router]);
-
-  // Query cohorts
-  const { data: cohorts, isLoading: cohortsLoading } = useQuery({
-    queryKey: ["academy", "cohorts"],
+  const selection = useTeachingCourse(),
+    qc = useQueryClient();
+  const [search, setSearch] = useState(""),
+    [phase, setPhase] = useState("all"),
+    [activeId, setActiveId] = useState("");
+  const [form, setForm] = useState<typeof blank | null>(null),
+    [editing, setEditing] = useState<BreakItLab | null>(null);
+  const [review, setReview] = useState<LabSubmissionRosterEntry | null>(null),
+    [winner, setWinner] = useState<LabSubmissionRosterEntry | null>(null);
+  const [feedback, setFeedback] = useState(""),
+    [citation, setCitation] = useState(""),
+    [message, setMessage] = useState("");
+  const [confirmation, setConfirmation] = useState<{
+    id: string;
+    action: "publish" | "archive";
+  } | null>(null);
+  const labs = useQuery({
+    queryKey: ["teaching", selection.courseId, "labs"],
     queryFn: async () => {
-      const res = await listCohorts();
-      return res.data || [];
+      const rows: BreakItLab[] = [];
+      let offset = 0;
+      while (true) {
+        const r = await listCourseLabs(selection.courseId, {
+          limit: 100,
+          offset,
+        });
+        rows.push(...r.data);
+        if (rows.length >= r.meta.total || !r.data.length) return rows;
+        offset += r.data.length;
+      }
     },
-    enabled: isAuthenticated,
+    enabled: !!selection.courseId,
+    retry: false,
   });
-
-  const effectiveCohortId = selectedCohortId || cohorts?.[0]?.id || "";
-
-  // Query courses in selected cohort
-  const { data: courses, isLoading: coursesLoading } = useQuery({
-    queryKey: ["academy", "cohort", effectiveCohortId, "courses"],
-    queryFn: async () => {
-      const res = await listCohortCourses(effectiveCohortId);
-      return res.data || [];
+  const rosters = useQueries({
+    queries: (labs.data || []).map((lab) => ({
+      queryKey: ["teaching", "lab", lab.id, "submissions"],
+      queryFn: async () => {
+        const rows: LabSubmissionRosterEntry[] = [];
+        let offset = 0;
+        while (true) {
+          const r = await listLabSubmissions(lab.id, { limit: 100, offset });
+          rows.push(...r.data);
+          if (rows.length >= r.meta.total || !r.data.length)
+            return { ...r, data: rows };
+          offset += r.data.length;
+        }
+      },
+      retry: false,
+    })),
+  });
+  const active = labs.data?.find((l) => l.id === activeId),
+    roster = rosters[(labs.data || []).findIndex((l) => l.id === activeId)];
+  const refresh = () => {
+    void qc.invalidateQueries({ queryKey: ["teaching"] });
+  };
+  const save = useMutation({
+    mutationFn: async () => {
+      if (!form) throw new Error("Complete the lab details.");
+      const opens = new Date(form.opensAt),
+        closes = new Date(form.closesAt);
+      if (
+        !Number.isFinite(opens.getTime()) ||
+        !Number.isFinite(closes.getTime()) ||
+        closes <= opens
+      )
+        throw new Error("Choose a closing time after the opening time.");
+      const body: components["schemas"]["LabDraftRequest"] = {
+        ...form,
+        opensAt: opens.toISOString(),
+        closesAt: closes.toISOString(),
+      };
+      return editing
+        ? updateLab(editing.id, {
+            ...body,
+            expectedUpdatedAt: editing.updatedAt,
+          })
+        : createLab(selection.courseId, body);
     },
-    enabled: isAuthenticated && Boolean(effectiveCohortId),
-  });
-
-  const effectiveCourseId = selectedCourseId || courses?.[0]?.id || "";
-
-  // Query Break-It Labs for selected course
-  const { data: labs, isLoading: labsLoading } = useQuery({
-    queryKey: ["academy", "course", effectiveCourseId, "labs"],
-    queryFn: async () => {
-      const res = await listCourseLabs(effectiveCourseId);
-      return res.data || [];
+    onSuccess: () => {
+      setForm(null);
+      setMessage("Lab draft saved.");
+      refresh();
     },
-    enabled: isAuthenticated && Boolean(effectiveCourseId),
   });
-
-  const effectiveLabId = selectedLabId || labs?.[0]?.id || "";
-  const activeLab = labs?.find((l) => l.id === effectiveLabId);
-
-  // Query student exploit submissions for active lab
-  const { data: submissionsData, isLoading: submissionsLoading } = useQuery({
-    queryKey: ["academy", "lab", effectiveLabId, "submissions"],
-    queryFn: async () => {
-      const res = await listLabSubmissions(effectiveLabId);
-      return res.data || [];
+  const lifecycle = useMutation({
+    mutationFn: () =>
+      confirmation!.action === "publish"
+        ? publishLab(confirmation!.id)
+        : archiveLab(confirmation!.id),
+    onSuccess: () => {
+      setConfirmation(null);
+      setActiveId("");
+      setMessage("Lab updated.");
+      refresh();
     },
-    enabled: isAuthenticated && Boolean(effectiveLabId),
   });
-
-  // Mutation: Review Lab Submission
-  const reviewMutation = useMutation({
-    mutationFn: async ({
-      submissionId,
-      expectedRevisionId,
-      expectedCurrentReviewId,
-      decision,
-      feedback,
-    }: {
-      submissionId: string;
-      expectedRevisionId: string;
-      expectedCurrentReviewId?: string;
-      decision: "accepted" | "changes_requested";
-      feedback: string;
-    }) => {
-      return await reviewLabSubmission(submissionId, {
-        expectedRevisionId,
-        expectedCurrentReviewId,
+  const recordReview = useMutation({
+    mutationFn: (decision: "accepted" | "changes_requested") =>
+      reviewLabSubmission(review!.id, {
+        expectedRevisionId: review!.currentRevisionId,
+        ...(review!.currentReviewId
+          ? { expectedCurrentReviewId: review!.currentReviewId }
+          : {}),
         decision,
-        feedback,
-      });
-    },
+        feedback: feedback.trim(),
+      }),
     onSuccess: () => {
-      queryClient.invalidateQueries({
-        queryKey: ["academy", "lab", effectiveLabId, "submissions"],
-      });
-      setReviewingSubmission(null);
-      setReviewFeedback("");
-      setFeedbackSuccess("Exploit fix review recorded successfully.");
-      setTimeout(() => setFeedbackSuccess(null), 4000);
-    },
-    onError: (err) => {
-      setFeedbackError(
-        isKybernApiError(err) ? err.message : "Failed to record lab review."
-      );
-      setTimeout(() => setFeedbackError(null), 5000);
+      setReview(null);
+      setFeedback("");
+      setMessage("Review saved.");
+      refresh();
     },
   });
-
-  // Mutation: Select Lab Winner
-  const selectWinnerMutation = useMutation({
-    mutationFn: async ({
-      submissionId,
-      citation,
-    }: {
-      submissionId: string;
-      citation: string;
-    }) => {
-      return await selectLabWinner(submissionId, { citation });
-    },
+  const recordWinner = useMutation({
+    mutationFn: () =>
+      selectLabWinner(winner!.id, { citation: citation.trim() }),
     onSuccess: () => {
-      queryClient.invalidateQueries({
-        queryKey: ["academy", "lab", effectiveLabId, "submissions"],
-      });
-      queryClient.invalidateQueries({
-        queryKey: ["academy", "course", effectiveCourseId, "labs"],
-      });
-      setWinnerSubmission(null);
-      setWinnerCitation("");
-      setFeedbackSuccess("Official winner selected and citation published to the course hall of fame!");
-      setTimeout(() => setFeedbackSuccess(null), 5000);
-    },
-    onError: (err) => {
-      setFeedbackError(
-        isKybernApiError(err) ? err.message : "Failed to select lab winner."
-      );
-      setTimeout(() => setFeedbackError(null), 5000);
+      setWinner(null);
+      setCitation("");
+      setMessage("Showcase winner selected.");
+      refresh();
     },
   });
-
+  const visible = (labs.data || []).filter(
+    (l) =>
+      (phase === "all" ||
+        (phase === "active"
+          ? ["scheduled", "open"].includes(l.phase)
+          : l.phase === phase)) &&
+      l.title.toLowerCase().includes(search.toLowerCase()),
+  );
+  const totalReview = rosters.every((r) => r.isSuccess)
+    ? rosters.reduce(
+        (n, r) =>
+          n + (r.data?.data.filter((s) => s.status === "pending").length || 0),
+        0,
+      )
+    : "—";
+  const error =
+    selection.cohorts.error || selection.courses.error || labs.error;
   return (
-    <div className="container mx-auto px-4 py-8 max-w-7xl">
-      {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
-        <div>
-          <div className="flex items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-status-warning/10 text-status-warning border border-status-warning/30">
-              <Bug className="h-3.5 w-3.5" />
-              Exploit Analysis
-            </span>
-          </div>
-          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-text-primary mt-1">
-            Break-It Labs Review
-          </h1>
-          <p className="text-sm text-text-muted mt-1">
-            Evaluate learner exploit solutions, review bug fix PRs, and crown the official winning submission.
+    <main className="instructor-workspace max-w-[1400px]">
+      <InstructorHeader
+        eyebrow="Hands-on practice"
+        title="Break-It Labs"
+        description="Give learners a safe system to diagnose, repair, and explain."
+      >
+        <button
+          className="academy-dark-button h-9"
+          disabled={!selection.courseId || !!error || labs.isPending}
+          onClick={() => {
+            setEditing(null);
+            setForm({ ...blank });
+            save.reset();
+          }}
+        >
+          <Plus className="h-3.5 w-3.5" />
+          Create a lab
+        </button>
+      </InstructorHeader>
+      {message && (
+        <p role="status" className="mb-4 text-xs text-text-sage">
+          {message}
+        </p>
+      )}
+      <section className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <InstructorMetric
+          label="Open challenges"
+          value={
+            labs.isSuccess
+              ? labs.data.filter((l) => l.phase === "open").length
+              : "—"
+          }
+          detail="Learners can submit a fix"
+        />
+        <InstructorMetric
+          label="Awaiting review"
+          value={labs.isSuccess ? totalReview : "—"}
+          detail="Review learner submissions"
+        />
+        <InstructorMetric
+          label="Closed showcases"
+          value={
+            labs.isSuccess
+              ? labs.data.filter((l) =>
+                  ["closed", "archived"].includes(l.phase),
+                ).length
+              : "—"
+          }
+          detail="Publicly readable labs"
+        />
+        <InstructorMetric
+          label="Winners to select"
+          value={
+            labs.isSuccess && rosters.every((r) => r.isSuccess)
+              ? labs.data.filter(
+                  (l, i) =>
+                    l.phase === "closed" &&
+                    !rosters[i].data?.data.some((s) => s.winner) &&
+                    rosters[i].data?.data.some((s) => s.status === "accepted"),
+                ).length
+              : "—"
+          }
+          detail="Accepted work from closed labs"
+        />
+      </section>
+      <section className="mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-border-default bg-surface-sage p-4 sm:p-5">
+        <span className="academy-icon bg-surface-card text-text-sage">
+          <Eye className="h-4 w-4" />
+        </span>
+        <div className="flex-1">
+          <b className="text-sm font-semibold">Public showcase, by design</b>
+          <p className="mt-1 text-xs leading-relaxed text-text-secondary">
+            Only closed labs and the solutions you select as winners appear
+            publicly. Active challenges, learner submissions, and draft
+            solutions stay private.
           </p>
         </div>
-      </div>
-
-      <InstructorNav />
-
-      {/* Global Alerts */}
-      {feedbackSuccess && (
-        <div className="mb-6 p-4 rounded-card bg-status-success/10 border border-status-success/30 text-status-success flex items-start gap-3">
-          <CheckCircle2 className="h-5 w-5 shrink-0 mt-0.5" />
-          <p className="text-xs sm:text-sm font-medium">{feedbackSuccess}</p>
-        </div>
-      )}
-      {feedbackError && (
-        <div className="mb-6 p-4 rounded-card bg-status-danger/10 border border-status-danger/30 text-status-danger flex items-start gap-3">
-          <AlertCircle className="h-5 w-5 shrink-0 mt-0.5" />
-          <p className="text-xs sm:text-sm font-medium">{feedbackError}</p>
-        </div>
-      )}
-
-      {/* Filter Bar */}
-      <div className="rounded-card border border-border-default bg-surface-raised p-4 mb-6 shadow-xs">
-        <div className="flex flex-wrap items-center gap-4">
+        <Link href="/labs" className="text-xs font-bold text-text-sage">
+          Preview public Labs ↗
+        </Link>
+      </section>
+      <section className="academy-card overflow-hidden">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border-default p-4 sm:p-5">
           <div>
-            <label className="block text-[11px] font-semibold text-text-muted uppercase tracking-wider mb-1">
-              Cohort
-            </label>
-            <select
-              value={effectiveCohortId}
-              onChange={(e) => {
-                setSelectedCohortId(e.target.value);
-                setSelectedCourseId("");
-                setSelectedLabId("");
-              }}
-              disabled={cohortsLoading}
-              aria-label="Filter Cohort"
-              className="h-9 px-3 py-1.5 text-xs rounded-control border border-border-default bg-surface-base text-text-primary focus:outline-none focus:ring-2 focus:ring-action-primary/20"
-            >
-              {cohorts?.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name} ({c.code})
-                </option>
-              ))}
-            </select>
+            <h2 className="font-display text-base font-bold">
+              Your course labs
+            </h2>
+            <p className="mt-1 text-xs text-text-muted">
+              Draft, schedule, review learner fixes, and close the loop.
+            </p>
           </div>
-
-          <div>
-            <label className="block text-[11px] font-semibold text-text-muted uppercase tracking-wider mb-1">
-              Course
+          <div className="flex flex-wrap gap-2">
+            <label className="relative">
+              <Search className="absolute left-2.5 top-3 h-3.5 w-3.5 text-text-muted" />
+              <input
+                aria-label="Search labs"
+                className="instructor-input max-w-[170px] pl-8 text-xs"
+                placeholder="Search labs"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
             </label>
-            <select
-              value={effectiveCourseId}
-              onChange={(e) => {
-                setSelectedCourseId(e.target.value);
-                setSelectedLabId("");
+            <CourseSelection
+              selection={selection}
+              compact
+              beforeChange={() => {
+                setActiveId("");
+                return true;
               }}
-              disabled={coursesLoading || !effectiveCohortId}
-              aria-label="Filter Course"
-              className="h-9 px-3 py-1.5 text-xs rounded-control border border-border-default bg-surface-base text-text-primary focus:outline-none focus:ring-2 focus:ring-action-primary/20 min-w-[220px]"
-            >
-              {courses?.map((course) => (
-                <option key={course.id} value={course.id}>
-                  {course.name} ({course.code})
-                </option>
-              ))}
-            </select>
+            />
           </div>
         </div>
-      </div>
-
-      {/* Main Grid: Lab Selector (Left) & Submissions Queue (Right) */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Left: Labs List */}
-        <div className="space-y-4">
-          <h2 className="text-sm font-bold tracking-tight text-text-primary uppercase tracking-wider">
-            Active Labs ({labs?.length ?? 0})
-          </h2>
-
-          {labsLoading ? (
-            <div className="p-8 text-center text-xs text-text-muted rounded-card border border-border-default bg-surface-raised">
-              Loading labs...
-            </div>
-          ) : !labs || labs.length === 0 ? (
-            <div className="p-8 text-center text-xs text-text-muted rounded-card border border-dashed border-border-default bg-surface-raised">
-              <Bug className="h-8 w-8 mx-auto mb-2 text-text-muted opacity-50" />
-              <p className="font-semibold text-text-primary">No labs configured</p>
-              <p className="mt-1">Labs will appear here as scheduled across the course timeline.</p>
-            </div>
-          ) : (
-            <div className="space-y-2">
-              {labs.map((lab) => {
-                const isSelected = lab.id === effectiveLabId;
-                return (
+        <div
+          className="flex flex-wrap gap-1 border-b border-border-default px-4 pt-2"
+          aria-label="Filter labs"
+        >
+          {[
+            ["all", "All labs"],
+            ["draft", "Drafts"],
+            ["active", "Scheduled & open"],
+            ["closed", "Closed"],
+          ].map(([key, label]) => (
+            <button
+              key={key}
+              aria-pressed={phase === key}
+              onClick={() => setPhase(key)}
+              className={`border-b-2 px-3.5 py-2 text-xs font-bold ${phase === key ? "border-action-primary" : "border-transparent text-text-secondary"}`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        <InstructorRequestState
+          error={error}
+          loading={
+            selection.cohorts.isPending ||
+            selection.courses.isPending ||
+            labs.isPending
+          }
+          empty={!visible.length ? "No labs match this selection." : undefined}
+          retry={() => {
+            void labs.refetch();
+            void selection.cohorts.refetch();
+            void selection.courses.refetch();
+          }}
+        >
+          {visible.map((lab) => {
+            const result =
+              rosters[(labs.data || []).findIndex((l) => l.id === lab.id)];
+            const received = result?.isSuccess ? result.data.data.length : "—";
+            const pending = result?.isSuccess
+              ? result.data.data.filter((s) => s.status === "pending").length
+              : "—";
+            const publicLab =
+              lab.phase === "closed" || lab.phase === "archived";
+            return (
+              <article
+                key={lab.id}
+                className="grid items-center gap-3 border-b border-border-default px-4 py-4 last:border-0 hover:bg-surface-soft md:grid-cols-[minmax(200px,1.2fr)_150px_130px_minmax(100px,.8fr)_110px] md:px-5"
+              >
+                <button
+                  className="min-w-0 text-left"
+                  onClick={() => setActiveId(lab.id)}
+                >
+                  <span className="flex items-center gap-2">
+                    <b className="truncate text-sm font-semibold">{lab.title}</b>
+                    <span
+                      className={`rounded-md px-2 py-0.5 text-xs font-bold capitalize ${publicLab ? "bg-surface-sage text-text-sage" : lab.phase === "scheduled" ? "bg-surface-gold text-text-accent" : "bg-surface-soft text-text-secondary"}`}
+                    >
+                      {lab.phase}
+                      {publicLab ? " · public" : ""}
+                    </span>
+                  </span>
+                  <span className="mt-1 block text-xs text-text-muted">
+                    {selection.course?.name}
+                  </span>
+                </button>
+                <span className="text-xs text-text-secondary">
+                  {lab.phase === "draft"
+                    ? "Not published"
+                    : publicLab
+                      ? `Closed ${instructorTime(lab.closesAt)}`
+                      : `${instructorTime(lab.opensAt)} – ${instructorTime(lab.closesAt)}`}
+                </span>
+                <span className="text-xs">
+                  <b className="font-semibold">{received} received</b>
+                  <small className="ml-1 text-xs text-text-muted">
+                    {pending} to review
+                  </small>
+                </span>
+                <span className="flex items-center gap-1.5 text-xs text-text-muted">
+                  {publicLab ? (
+                    <Globe2 className="h-3.5 w-3.5 text-text-sage" />
+                  ) : (
+                    <LockKeyhole className="h-3.5 w-3.5" />
+                  )}
+                  {publicLab ? "Public showcase" : "Private until close"}
+                </span>
+                <button
+                  className="academy-outline h-9 px-3.5 text-xs font-semibold"
+                  onClick={() => setActiveId(lab.id)}
+                >
+                  Manage ↗
+                </button>
+              </article>
+            );
+          })}
+        </InstructorRequestState>
+        <footer className="flex justify-between border-t border-border-default px-4 py-3.5 text-xs text-text-muted">
+          <span>
+            {labs.isSuccess ? `${visible.length} labs shown` : "Course labs"}
+          </span>
+          <span>All times Africa/Lagos</span>
+        </footer>
+      </section>
+      <Dialog open={!!active} onOpenChange={() => setActiveId("")}>
+        <DialogContent className="max-h-[90vh] max-w-[1000px] overflow-y-auto bg-surface-card">
+          <DialogTitle>{active?.title}</DialogTitle>
+          <DialogDescription>
+            {active?.phase} · {active && instructorTime(active.closesAt)}
+          </DialogDescription>
+          {active && (
+            <>
+              <div className="mt-4 flex flex-wrap gap-2">
+                {active.phase === "draft" && (
+                  <>
+                    <button
+                      className="academy-outline"
+                      onClick={() => {
+                        setEditing(active);
+                        setForm({
+                          title: active.title,
+                          scenario: active.scenario,
+                          brokenArtifact: active.brokenArtifact,
+                          officialSolution: active.officialSolution || "",
+                          opensAt: localDate(active.opensAt),
+                          closesAt: localDate(active.closesAt),
+                        });
+                        setActiveId("");
+                        save.reset();
+                      }}
+                    >
+                      Edit draft
+                    </button>
+                    <button
+                      className="academy-dark-button"
+                      onClick={() => {
+                        setConfirmation({ id: active.id, action: "publish" });
+                        setActiveId("");
+                      }}
+                    >
+                      Publish lab
+                    </button>
+                  </>
+                )}
+                {active.phase === "closed" && (
                   <button
-                    key={lab.id}
-                    onClick={() => setSelectedLabId(lab.id)}
-                    className={`w-full text-left p-4 rounded-card border transition-all ${
-                      isSelected
-                        ? "border-action-primary bg-action-primary/5 shadow-xs"
-                        : "border-border-default bg-surface-raised hover:border-action-primary/30"
-                    }`}
+                    className="academy-outline"
+                    onClick={() => {
+                      setConfirmation({ id: active.id, action: "archive" });
+                      setActiveId("");
+                    }}
                   >
-                    <div className="flex items-start justify-between gap-2 mb-1.5">
-                      <p className="text-xs font-bold text-text-primary line-clamp-1">
-                        {lab.title}
-                      </p>
-                      <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-status-warning/15 text-status-warning border border-status-warning/30 shrink-0 capitalize">
-                        {lab.phase}
-                      </span>
-                    </div>
-
-                    <p className="text-[11px] text-text-muted line-clamp-2 mb-2">
-                      {lab.scenario}
-                    </p>
-
-                    <div className="flex items-center gap-2 text-[10px] text-text-muted">
-                      <Clock className="h-3 w-3 text-action-primary" />
-                      <span>Closes: {new Date(lab.closesAt).toLocaleDateString()}</span>
-                    </div>
+                    Archive lab
                   </button>
-                );
-              })}
-            </div>
-          )}
-        </div>
-
-        {/* Right: Lab Details & Submissions Evaluation */}
-        <div className="lg:col-span-2 space-y-4">
-          {activeLab ? (
-            <div className="rounded-card border border-border-default bg-surface-raised p-6 shadow-xs space-y-6">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-border-default">
-                <div>
-                  <div className="flex items-center gap-2">
-                    <h2 className="text-base font-bold text-text-primary">
-                      {activeLab.title}
-                    </h2>
-                    <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-status-warning/10 text-status-warning capitalize">
-                      Phase: {activeLab.phase}
-                    </span>
-                  </div>
-                  <p className="text-xs text-text-muted mt-1">
-                    Opens: {new Date(activeLab.opensAt).toLocaleString()} • Closes:{" "}
-                    {new Date(activeLab.closesAt).toLocaleString()}
-                  </p>
-                </div>
-              </div>
-
-              {/* Lab Scenario & Official Solution (Instructor Privileged View) */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
-                <div className="p-4 rounded-control border border-border-default bg-surface-base space-y-2">
-                  <div className="flex items-center gap-2 text-action-primary font-semibold">
-                    <ShieldAlert className="h-4 w-4" />
-                    <span>Vulnerability Scenario</span>
-                  </div>
-                  <p className="text-text-muted leading-relaxed">
-                    {activeLab.scenario}
-                  </p>
-                  <div className="pt-2">
-                    <span className="text-[10px] font-mono text-text-muted bg-surface-raised px-2 py-1 rounded border border-border-default block truncate">
-                      Artifact: {activeLab.brokenArtifact}
-                    </span>
-                  </div>
-                </div>
-
-                <div className="p-4 rounded-control border border-border-default bg-surface-base space-y-2">
-                  <div className="flex items-center gap-2 text-status-success font-semibold">
-                    <CheckCircle2 className="h-4 w-4" />
-                    <span>Official Solution (Instructor View)</span>
-                  </div>
-                  <p className="text-text-muted leading-relaxed">
-                    {activeLab.officialSolution || "Solution revealed once lab is closed."}
-                  </p>
-                </div>
-              </div>
-
-              {/* Exploit Submissions Queue */}
-              <div>
-                <h3 className="text-xs font-bold uppercase tracking-wider text-text-muted mb-3">
-                  Student Exploit Submissions ({submissionsData?.length ?? 0})
-                </h3>
-
-                {submissionsLoading ? (
-                  <div className="text-center py-8 text-xs text-text-muted">
-                    Loading student exploit fixes...
-                  </div>
-                ) : !submissionsData || submissionsData.length === 0 ? (
-                  <div className="p-8 text-center text-xs text-text-muted border border-dashed border-border-default rounded-control bg-surface-base">
-                    <User className="h-8 w-8 mx-auto mb-2 text-text-muted opacity-50" />
-                    <p className="font-semibold text-text-primary">No submissions yet</p>
-                    <p className="mt-1">Learners testing exploits will appear here as they submit patches.</p>
-                  </div>
-                ) : (
-                  <div className="space-y-3">
-                    {submissionsData.map((sub) => {
-                      const latestReview =
-                        sub.reviews && sub.reviews.length > 0
-                          ? sub.reviews[sub.reviews.length - 1]
-                          : null;
-                      const latestRevision =
-                        sub.revisions && sub.revisions.length > 0
-                          ? sub.revisions[sub.revisions.length - 1]
-                          : null;
-                      const isWinner = Boolean(sub.winner);
-
-                      return (
-                        <div
-                          key={sub.id}
-                          className={`p-4 rounded-control border text-xs flex flex-col md:flex-row md:items-center justify-between gap-4 transition-all ${
-                            isWinner
-                              ? "border-status-warning bg-status-warning/5"
-                              : "border-border-default bg-surface-base"
-                          }`}
-                        >
-                          <div className="space-y-1.5 max-w-xl">
-                            <div className="flex items-center gap-2">
-                              <span className="font-bold text-text-primary">
-                                {sub.student.firstName} {sub.student.lastName}
-                              </span>
-                              <span
-                                className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${
-                                  sub.status === "accepted"
-                                    ? "bg-status-success/10 text-status-success"
-                                    : sub.status === "changes_requested"
-                                    ? "bg-status-danger/10 text-status-danger"
-                                    : "bg-status-warning/10 text-status-warning"
-                                }`}
-                              >
-                                {sub.status}
-                              </span>
-                              {isWinner && (
-                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-status-warning text-black">
-                                  <Trophy className="h-3 w-3" />
-                                  <span>Official Winner</span>
-                                </span>
-                              )}
-                            </div>
-
-                            <p className="text-[11px] text-text-muted">
-                              Submitted: {new Date(sub.submittedAt).toLocaleString()} • Revision #{sub.revisionCount}
-                            </p>
-
-                            {latestRevision && (
-                              <div className="p-2.5 rounded bg-surface-raised border border-border-default text-[11px] font-mono whitespace-pre-wrap max-h-28 overflow-y-auto">
-                                {latestRevision.proposedFix}
-                              </div>
-                            )}
-
-                            {latestReview && (
-                              <div className="text-[11px] text-text-muted">
-                                <span className="font-semibold text-text-primary">
-                                  Review Feedback:
-                                </span>{" "}
-                                {latestReview.feedback}
-                              </div>
-                            )}
-
-                            {sub.winner && (
-                              <div className="p-2 rounded bg-status-warning/10 border border-status-warning/30 text-[11px] text-status-warning">
-                                <span className="font-semibold">Citation:</span> {sub.winner.citation}
-                              </div>
-                            )}
-                          </div>
-
-                          <div className="shrink-0 flex items-center gap-2 flex-wrap">
-                            <Button
-                              variant="secondary"
-                              size="sm"
-                              onClick={() => {
-                                setReviewingSubmission(sub);
-                                setReviewDecision(
-                                  sub.status === "accepted"
-                                    ? "accepted"
-                                    : "accepted"
-                                );
-                                setReviewFeedback(latestReview?.feedback ?? "");
-                              }}
-                              className="gap-1.5"
-                            >
-                              <Award className="h-3.5 w-3.5" />
-                              <span>{latestReview ? "Edit Review" : "Review Fix"}</span>
-                            </Button>
-
-                            {!isWinner && sub.status === "accepted" && (
-                              <Button
-                                variant="primary"
-                                size="sm"
-                                onClick={() => {
-                                  setWinnerSubmission(sub);
-                                  setWinnerCitation(
-                                    `Awarded for fastest and most elegant root cause remediation of ${activeLab.title}.`
-                                  );
-                                }}
-                                className="gap-1.5 bg-status-warning text-black hover:bg-status-warning/90 border-none"
-                              >
-                                <Trophy className="h-3.5 w-3.5" />
-                                <span>Crown Winner</span>
-                              </Button>
-                            )}
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
                 )}
               </div>
-            </div>
-          ) : (
-            <div className="p-12 text-center text-xs text-text-muted rounded-card border border-border-default bg-surface-raised">
-              Select a Break-It Lab on the left to evaluate exploit submissions.
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* Modal: Review Lab Submission */}
-      {reviewingSubmission && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
-          <div className="w-full max-w-md rounded-card border border-border-default bg-surface-raised p-6 shadow-xl space-y-4">
-            <div className="flex items-center justify-between pb-3 border-b border-border-default">
-              <h3 className="text-base font-bold text-text-primary flex items-center gap-2">
-                <Award className="h-5 w-5 text-action-primary" />
-                <span>
-                  Review Exploit: {reviewingSubmission.student.firstName}{" "}
-                  {reviewingSubmission.student.lastName}
-                </span>
-              </h3>
-              <button
-                onClick={() => setReviewingSubmission(null)}
-                className="text-text-muted hover:text-text-primary"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                reviewMutation.mutate({
-                  submissionId: reviewingSubmission.id,
-                  expectedRevisionId: reviewingSubmission.currentRevisionId,
-                  expectedCurrentReviewId: reviewingSubmission.currentReviewId ?? undefined,
-                  decision: reviewDecision,
-                  feedback: reviewFeedback.trim(),
-                });
-              }}
-              className="space-y-4 text-xs"
-            >
-              <div>
-                <label className="block font-semibold text-text-muted uppercase tracking-wider mb-1.5">
-                  Decision *
-                </label>
-                <div className="grid grid-cols-2 gap-3">
-                  <button
-                    type="button"
-                    onClick={() => setReviewDecision("accepted")}
-                    className={`py-2 px-3 rounded-control text-xs font-semibold border transition-all ${
-                      reviewDecision === "accepted"
-                        ? "bg-status-success/15 border-status-success text-status-success shadow-xs"
-                        : "border-border-default bg-surface-base text-text-muted"
-                    }`}
-                  >
-                    Accept Exploit Fix
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setReviewDecision("changes_requested")}
-                    className={`py-2 px-3 rounded-control text-xs font-semibold border transition-all ${
-                      reviewDecision === "changes_requested"
-                        ? "bg-status-danger/15 border-status-danger text-status-danger shadow-xs"
-                        : "border-border-default bg-surface-base text-text-muted"
-                    }`}
-                  >
-                    Request Changes
-                  </button>
+              <div className="mt-4 grid gap-4 lg:grid-cols-[1fr_300px]">
+                <div>
+                  <h3 className="text-sm font-bold">Scenario</h3>
+                  <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed">
+                    {active.scenario}
+                  </p>
+                  <h3 className="mt-4 text-sm font-bold">Broken artifact</h3>
+                  <pre className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap rounded-lg bg-surface-soft p-3 text-xs font-mono">
+                    {active.brokenArtifact}
+                  </pre>
+                </div>
+                <div className="rounded-xl bg-surface-sage p-4 sm:p-5">
+                  <h3 className="text-sm font-bold text-text-sage">
+                    Official solution · instructor only
+                  </h3>
+                  <pre className="mt-2 whitespace-pre-wrap text-xs font-mono leading-relaxed">
+                    {active.officialSolution ||
+                      "The API has not returned the official solution."}
+                  </pre>
                 </div>
               </div>
-
-              <div>
-                <label className="block font-semibold text-text-muted uppercase tracking-wider mb-1.5">
-                  Evaluation Feedback *
-                </label>
-                <textarea
-                  className="w-full rounded-control border border-border-default bg-surface-base px-3 py-2 text-xs text-text-primary focus:outline-none focus:ring-2 focus:ring-action-primary/20 min-h-[90px]"
-                  placeholder="Detail whether the patch effectively mitigates the vulnerability without causing regression."
-                  value={reviewFeedback}
-                  onChange={(e) => setReviewFeedback(e.target.value)}
-                  required
-                />
-              </div>
-
-              <div className="flex items-center justify-end gap-3 pt-3 border-t border-border-default">
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => setReviewingSubmission(null)}
-                >
-                  Cancel
-                </Button>
-                <Button
-                  type="submit"
-                  variant="primary"
-                  size="sm"
-                  disabled={reviewMutation.isPending}
-                  className="gap-1.5"
-                >
-                  <CheckCircle2 className="h-4 w-4" />
-                  <span>
-                    {reviewMutation.isPending ? "Saving..." : "Submit Review"}
-                  </span>
-                </Button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* Modal: Select Lab Winner */}
-      {winnerSubmission && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
-          <div className="w-full max-w-md rounded-card border border-border-default bg-surface-raised p-6 shadow-xl space-y-4">
-            <div className="flex items-center justify-between pb-3 border-b border-border-default">
-              <h3 className="text-base font-bold text-text-primary flex items-center gap-2 text-status-warning">
-                <Trophy className="h-5 w-5" />
-                <span>Crown Lab Winner</span>
+              <h3 className="mt-5 text-base font-bold">
+                Learner submissions
               </h3>
-              <button
-                onClick={() => setWinnerSubmission(null)}
-                className="text-text-muted hover:text-text-primary"
+              <InstructorRequestState
+                error={roster?.error}
+                loading={roster?.isPending}
+                empty={
+                  roster?.isSuccess && !roster.data.data.length
+                    ? "No submissions yet."
+                    : undefined
+                }
+                retry={() => void roster?.refetch()}
               >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            <p className="text-xs text-text-muted">
-              Select <strong>{winnerSubmission.student.firstName} {winnerSubmission.student.lastName}</strong> as the official winner for <strong>{activeLab?.title}</strong>. This citation will be pinned publicly.
-            </p>
-
+                {roster?.data?.data.map((s) => (
+                  <div
+                    key={s.id}
+                    className="flex flex-wrap items-center gap-3 border-b border-border-default py-3.5 text-sm"
+                  >
+                    <div className="flex-1">
+                      <b className="font-semibold text-text-primary">
+                        {s.student.firstName} {s.student.lastName}
+                      </b>
+                      <p className="mt-1 text-xs text-text-muted">
+                        Revision {s.revisionCount} ·{" "}
+                        {instructorTime(s.submittedAt)}
+                      </p>
+                    </div>
+                    <span className="capitalize text-xs font-medium">
+                      {s.status.replaceAll("_", " ")}
+                    </span>
+                    <button
+                      className="academy-outline h-8 px-3 text-xs font-semibold"
+                      onClick={() => {
+                        setReview(s);
+                        setFeedback("");
+                        recordReview.reset();
+                        setActiveId("");
+                      }}
+                    >
+                      Review fix
+                    </button>
+                    {active.phase === "closed" &&
+                      s.status === "accepted" &&
+                      !s.winner && (
+                        <button
+                          className="academy-outline h-7 text-text-accent"
+                          onClick={() => {
+                            setWinner(s);
+                            setCitation("");
+                            recordWinner.reset();
+                            setActiveId("");
+                          }}
+                        >
+                          Select winner
+                        </button>
+                      )}
+                    {s.winner && (
+                      <span className="flex items-center gap-1 text-text-accent">
+                        <Trophy className="h-3 w-3" />
+                        Showcase winner
+                      </span>
+                    )}
+                  </div>
+                ))}
+              </InstructorRequestState>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
+      <Dialog open={!!form} onOpenChange={() => setForm(null)}>
+        <DialogContent className="max-h-[90vh] max-w-[760px] overflow-y-auto bg-surface-card">
+          <DialogTitle>
+            {editing ? "Edit lab draft" : "Create a lab draft"}
+          </DialogTitle>
+          <DialogDescription>
+            Publishing freezes the challenge content. Times use your browser’s
+            local timezone.
+          </DialogDescription>
+          {form && (
             <form
+              className="mt-4 space-y-3"
               onSubmit={(e) => {
                 e.preventDefault();
-                selectWinnerMutation.mutate({
-                  submissionId: winnerSubmission.id,
-                  citation: winnerCitation.trim(),
-                });
+                save.mutate();
               }}
-              className="space-y-4 text-xs"
             >
-              <div>
-                <label className="block font-semibold text-text-muted uppercase tracking-wider mb-1.5">
-                  Official Winner Citation *
+              {(
+                [
+                  ["title", "Lab title", 200],
+                  ["scenario", "Scenario", 30000],
+                  ["brokenArtifact", "Broken artifact", 100000],
+                  [
+                    "officialSolution",
+                    "Official solution · private until close",
+                    100000,
+                  ],
+                ] as const
+              ).map(([key, label, max]) => (
+                <label key={key} className="block text-xs font-semibold text-text-secondary">
+                  {label}
+                  {key === "title" ? (
+                    <input
+                      required
+                      maxLength={max}
+                      className="instructor-input mt-1.5 text-xs"
+                      value={form[key]}
+                      onChange={(e) =>
+                        setForm({ ...form, [key]: e.target.value })
+                      }
+                    />
+                  ) : (
+                    <textarea
+                      required
+                      maxLength={max}
+                      rows={4}
+                      className="instructor-input mt-1.5 text-xs"
+                      value={form[key]}
+                      onChange={(e) =>
+                        setForm({ ...form, [key]: e.target.value })
+                      }
+                    />
+                  )}
                 </label>
-                <textarea
-                  className="w-full rounded-control border border-border-default bg-surface-base px-3 py-2 text-xs text-text-primary focus:outline-none focus:ring-2 focus:ring-action-primary/20 min-h-[90px]"
-                  placeholder="e.g. Awarded for cleanest fix under concurrent race conditions."
-                  value={winnerCitation}
-                  onChange={(e) => setWinnerCitation(e.target.value)}
-                  required
-                />
+              ))}
+              <div className="grid gap-3 sm:grid-cols-2">
+                {(["opensAt", "closesAt"] as const).map((key) => (
+                  <label key={key} className="text-xs font-semibold text-text-secondary">
+                    {key === "opensAt" ? "Opens" : "Closes"}
+                    <input
+                      type="datetime-local"
+                      required
+                      className="instructor-input mt-1.5 text-xs"
+                      value={form[key]}
+                      onChange={(e) =>
+                        setForm({ ...form, [key]: e.target.value })
+                      }
+                    />
+                  </label>
+                ))}
               </div>
-
-              <div className="flex items-center justify-end gap-3 pt-3 border-t border-border-default">
-                <Button
+              {save.error && (
+                <p role="alert" className="text-xs text-status-danger">
+                  {save.error.message}
+                </p>
+              )}
+              <div className="flex justify-end gap-2 pt-2">
+                <button
                   type="button"
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => setWinnerSubmission(null)}
+                  className="academy-outline h-9 px-3.5 text-xs font-semibold"
+                  onClick={() => setForm(null)}
                 >
                   Cancel
-                </Button>
-                <Button
-                  type="submit"
-                  variant="primary"
-                  size="sm"
-                  disabled={selectWinnerMutation.isPending}
-                  className="gap-1.5 bg-status-warning text-black hover:bg-status-warning/90 border-none"
+                </button>
+                <button
+                  disabled={save.isPending}
+                  className="academy-dark-button h-9 px-4 text-xs font-semibold"
                 >
-                  <Trophy className="h-4 w-4" />
-                  <span>
-                    {selectWinnerMutation.isPending ? "Declaring..." : "Crown Official Winner"}
-                  </span>
-                </Button>
+                  {save.isPending ? "Saving…" : "Save lab draft"}
+                </button>
               </div>
             </form>
+          )}
+        </DialogContent>
+      </Dialog>
+      <Dialog open={!!review} onOpenChange={() => setReview(null)}>
+        <DialogContent className="max-h-[90vh] max-w-[760px] overflow-y-auto bg-surface-card">
+          <DialogTitle>Review learner fix</DialogTitle>
+          <DialogDescription>
+            {review?.student.firstName} {review?.student.lastName} · Revision{" "}
+            {review?.revisionCount}
+          </DialogDescription>
+          <pre className="my-4 max-h-64 overflow-auto whitespace-pre-wrap rounded-lg bg-surface-soft p-4 text-xs font-mono">
+            {
+              review?.revisions.find((r) => r.id === review.currentRevisionId)
+                ?.proposedFix
+            }
+          </pre>
+          {review?.reviews.map((r) => (
+            <p key={r.id} className="mb-2 text-xs text-text-secondary">
+              {r.decision.replaceAll("_", " ")} · {r.feedback}
+            </p>
+          ))}
+          <label className="text-xs font-semibold text-text-secondary">
+            Feedback
+            <textarea
+              maxLength={4000}
+              rows={4}
+              className="instructor-input mt-1.5 text-xs"
+              value={feedback}
+              onChange={(e) => setFeedback(e.target.value)}
+            />
+          </label>
+          {review?.currentReviewId && (
+            <p className="mt-2 text-xs text-text-muted">
+              Saving appends a correction to the current review.
+            </p>
+          )}
+          {recordReview.error && (
+            <p role="alert" className="mt-2 text-xs text-status-danger">
+              {recordReview.error.message}
+            </p>
+          )}
+          <div className="mt-4 flex justify-end gap-2">
+            <button
+              className="academy-outline h-9 px-3.5 text-xs font-semibold"
+              disabled={!feedback.trim() || recordReview.isPending}
+              onClick={() => recordReview.mutate("changes_requested")}
+            >
+              Request changes
+            </button>
+            <button
+              className="academy-dark-button instructor-gold-button h-9 px-4 text-xs font-semibold"
+              disabled={!feedback.trim() || recordReview.isPending}
+              onClick={() => recordReview.mutate("accepted")}
+            >
+              Accept fix
+            </button>
           </div>
-        </div>
-      )}
-    </div>
+        </DialogContent>
+      </Dialog>
+      <Dialog open={!!winner} onOpenChange={() => setWinner(null)}>
+        <DialogContent className="bg-surface-card">
+          <DialogTitle>Select showcase winner</DialogTitle>
+          <DialogDescription>
+            The accepted fix and your citation will be publicly visible.
+          </DialogDescription>
+          <label className="mt-4 block text-xs font-semibold text-text-secondary">
+            Public citation
+            <textarea
+              maxLength={500}
+              rows={4}
+              className="instructor-input mt-1.5 text-xs"
+              value={citation}
+              onChange={(e) => setCitation(e.target.value)}
+            />
+          </label>
+          {recordWinner.error && (
+            <p role="alert" className="text-xs text-status-danger">
+              {recordWinner.error.message}
+            </p>
+          )}
+          <button
+            className="academy-dark-button mt-4 h-9 px-4 text-xs font-semibold"
+            disabled={!citation.trim() || recordWinner.isPending}
+            onClick={() => recordWinner.mutate()}
+          >
+            Confirm winner
+          </button>
+        </DialogContent>
+      </Dialog>
+      <Dialog open={!!confirmation} onOpenChange={() => setConfirmation(null)}>
+        <DialogContent className="bg-surface-card">
+          <DialogTitle>
+            {confirmation?.action === "publish"
+              ? "Publish and freeze this lab?"
+              : "Archive this closed lab?"}
+          </DialogTitle>
+          <DialogDescription>
+            {confirmation?.action === "publish"
+              ? "Published challenge content cannot be edited."
+              : "Submissions, reviews, and the public showcase will be retained."}
+          </DialogDescription>
+          {lifecycle.error && (
+            <p role="alert" className="text-status-danger">
+              {lifecycle.error.message}
+            </p>
+          )}
+          <div className="mt-4 flex gap-2">
+            <button
+              className="academy-outline"
+              onClick={() => setConfirmation(null)}
+            >
+              Cancel
+            </button>
+            <button
+              className="academy-dark-button"
+              disabled={lifecycle.isPending}
+              onClick={() => lifecycle.mutate()}
+            >
+              Confirm {confirmation?.action}
+            </button>
+          </div>
+        </DialogContent>
+      </Dialog>
+    </main>
   );
 }

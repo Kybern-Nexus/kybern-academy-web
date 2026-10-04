@@ -10,7 +10,6 @@ import {
   markAllNotificationsRead,
   type AcademyNotification,
 } from "@/lib/api/academy";
-import { Button } from "@/components/ui/button";
 import {
   Bell,
   CheckCheck,
@@ -23,12 +22,13 @@ import {
   Sparkles,
   BookOpen,
   ArrowRight,
-  Clock,
-  AlertCircle,
+  Search,
+  Settings2,
 } from "lucide-react";
 import { formatDate } from "@/lib/format";
 
-type NotificationCategoryFilter = "all" | "coursework" | "discussions" | "course_updates";
+type NotificationCategoryFilter =
+  "all" | "coursework" | "discussions" | "course_updates";
 
 export default function LearnerNotificationsPage() {
   const { isLoading: isAuthLoading } = useAuth();
@@ -36,6 +36,8 @@ export default function LearnerNotificationsPage() {
 
   const [categoryFilter, setCategoryFilter] =
     useState<NotificationCategoryFilter>("all");
+  const [search, setSearch] = useState("");
+  const [unreadOnly, setUnreadOnly] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
 
   // 1. Fetch notifications
@@ -52,22 +54,21 @@ export default function LearnerNotificationsPage() {
   const notifications: AcademyNotification[] = notifsData?.data || [];
 
   // 2. Filter notifications
-  const filteredNotifications = notifications.filter((notif) => {
-    if (categoryFilter === "all") return true;
-    return notif.category === categoryFilter;
-  });
 
   const unreadCount = notifications.filter((n) => !n.readAt).length;
 
   // 3. Mutations
   const markReadMutation = useMutation({
-    mutationFn: (notificationId: string) => markNotificationRead(notificationId),
+    mutationFn: (notificationId: string) =>
+      markNotificationRead(notificationId),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["notifications"] });
     },
     onError: (err: unknown) => {
       const msg =
-        err instanceof Error ? err.message : "Failed to mark notification as read";
+        err instanceof Error
+          ? err.message
+          : "Failed to mark notification as read";
       setActionError(msg);
     },
   });
@@ -109,7 +110,7 @@ export default function LearnerNotificationsPage() {
           title: "New Break-It Incident Challenge",
           icon: Terminal,
           color: "text-text-warning",
-          link: "/learn/labs",
+          link: "/labs",
           linkLabel: "Investigate Incident",
         };
       case "lab_reviewed":
@@ -117,7 +118,7 @@ export default function LearnerNotificationsPage() {
           title: "Break-It Solution Reviewed",
           icon: Terminal,
           color: "text-text-success",
-          link: "/learn/labs",
+          link: "/labs",
           linkLabel: "Check Solution Review",
         };
       case "session_scheduled":
@@ -180,14 +181,26 @@ export default function LearnerNotificationsPage() {
     }
   };
 
+  const filteredNotifications = notifications.filter((notif) => {
+    return (
+      (categoryFilter === "all" || notif.category === categoryFilter) &&
+      (!unreadOnly || !notif.readAt) &&
+      getKindDetails(notif.kind)
+        .title.toLowerCase()
+        .includes(search.toLowerCase())
+    );
+  });
   if (isAuthLoading) {
     return (
-      <div className="space-y-6">
+      <div className="academy-workspace space-y-6">
         <div className="h-8 w-64 bg-surface-raised rounded animate-pulse" />
         <div className="h-12 bg-surface-raised rounded-panel animate-pulse" />
         <div className="space-y-4">
           {[1, 2, 3].map((i) => (
-            <div key={i} className="h-24 bg-surface-raised rounded-panel animate-pulse" />
+            <div
+              key={i}
+              className="h-24 bg-surface-raised rounded-panel animate-pulse"
+            />
           ))}
         </div>
       </div>
@@ -195,175 +208,220 @@ export default function LearnerNotificationsPage() {
   }
 
   return (
-    <div className="space-y-8 pb-12">
-      {/* Top Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-border-default pb-6">
-        <div className="space-y-1">
-          <div className="flex items-center gap-2 text-xs font-mono text-text-muted">
-            <Link href="/learn" className="hover:text-text-primary transition-colors">
-              Learner Workspace
-            </Link>
-            <span>/</span>
-            <span className="text-text-primary">Notifications</span>
-          </div>
-          <h1 className="text-2xl font-bold tracking-tight text-text-primary sm:text-3xl">
-            Activity & Notifications
+    <div className="academy-workspace max-w-[1240px]">
+      <div className="mb-6 flex flex-col justify-between gap-4 border-b border-border-default pb-5 sm:flex-row sm:items-end">
+        <div>
+          <p className="mb-2 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-text-muted">
+            ACCOUNT <span className="h-1 w-1 rounded-full bg-action-primary" />{" "}
+            YOUR ACTIVITY
+          </p>
+          <h1 className="font-display text-2xl font-bold tracking-tight sm:text-3xl">
+            Notifications
           </h1>
-          <p className="text-sm text-text-secondary max-w-2xl">
-            Stay updated with coursework releases, instructor grades, live class changes, and discussion replies.
+          <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-text-secondary">
+            Stay close to your coursework, live sessions, and cohort
+            conversations.
           </p>
         </div>
-
-        {unreadCount > 0 && (
-          <Button
-            variant="secondary"
-            size="sm"
-            className="gap-2 self-start md:self-auto text-xs"
-            onClick={() => markAllReadMutation.mutate()}
-            disabled={markAllReadMutation.isPending}
-          >
-            <CheckCheck className="h-4 w-4" />
-            {markAllReadMutation.isPending ? "Updating..." : "Mark All as Read"}
-          </Button>
-        )}
-      </div>
-
-      {/* Action Error Banner */}
-      {actionError && (
-        <div
-          role="alert"
-          className="rounded-panel border border-border-danger/30 bg-surface-danger/10 p-4 text-xs text-text-danger flex items-center justify-between"
+        <button
+          className="academy-outline h-9 px-3.5 text-xs font-semibold"
+          onClick={() => markAllReadMutation.mutate()}
+          disabled={!unreadCount || markAllReadMutation.isPending}
         >
-          <div className="flex items-center gap-2">
-            <AlertCircle className="h-4 w-4 shrink-0" />
-            <span>{actionError}</span>
-          </div>
-          <button
-            onClick={() => setActionError(null)}
-            className="text-text-muted hover:text-text-danger underline font-medium ml-4"
-          >
-            Dismiss
-          </button>
-        </div>
-      )}
-
-      {/* Category Filter Pills */}
-      <div className="flex flex-wrap items-center gap-2 border-b border-border-default/60 pb-4 text-xs">
-        {(
-          [
-            { id: "all", label: "All Activity" },
-            { id: "coursework", label: "Coursework & Labs" },
-            { id: "discussions", label: "Discussions & Q&A" },
-            { id: "course_updates", label: "Sessions & Cohort Updates" },
-          ] as const
-        ).map((tab) => (
-          <button
-            key={tab.id}
-            onClick={() => setCategoryFilter(tab.id)}
-            className={`px-3 py-1.5 rounded-full transition-colors ${
-              categoryFilter === tab.id
-                ? "bg-action-primary text-text-inverse font-semibold shadow-xs"
-                : "bg-surface-raised border border-border-default text-text-secondary hover:text-text-primary hover:border-action-primary/30"
-            }`}
-          >
-            {tab.label}
-          </button>
-        ))}
+          <CheckCheck className="h-4 w-4" />
+          {markAllReadMutation.isPending ? "Updating…" : "Mark All as Read"}
+        </button>
       </div>
-
-      {/* Notifications Stream */}
-      {isNotifsLoading ? (
-        <div className="space-y-3">
-          {[1, 2, 3, 4].map((i) => (
-            <div key={i} className="h-20 bg-surface-raised rounded-panel animate-pulse" />
+      {actionError && (
+        <p
+          role="alert"
+          className="mb-4 rounded-lg border border-status-danger/30 bg-status-danger/10 p-3 text-xs text-status-danger"
+        >
+          {actionError}
+        </p>
+      )}
+      <section className="mb-5 grid grid-cols-3 gap-3 sm:max-w-[640px]">
+        {[
+          {
+            label: "Unread updates",
+            value: isNotifsLoading || notifsError ? "—" : unreadCount,
+            icon: Bell,
+          },
+          {
+            label: "Recent updates",
+            value: isNotifsLoading || notifsError ? "—" : notifications.length,
+            icon: CheckCheck,
+          },
+          {
+            label: "Last activity",
+            value: notifications.length
+              ? formatDate(notifications[0].createdAt, "MMM d")
+              : "—",
+            icon: Calendar,
+          },
+        ].map(({ label, value, icon: Icon }) => (
+          <div className="academy-card px-3.5 py-3" key={label}>
+            <div className="flex items-center gap-2.5">
+              <span className="academy-icon h-7 w-7 rounded-md">
+                <Icon className="h-3.5 w-3.5" />
+              </span>
+              <b className="font-display text-lg font-bold">{value}</b>
+            </div>
+            <p className="mt-1.5 text-xs text-text-muted">{label}</p>
+          </div>
+        ))}
+      </section>
+      <div className="mb-4 flex flex-col gap-3">
+        <div
+          className="flex gap-1.5 overflow-x-auto pb-0.5"
+          role="group"
+          aria-label="Filter notifications by category"
+        >
+          {(
+            [
+              { id: "all", label: "All activity" },
+              { id: "coursework", label: "Coursework & labs" },
+              { id: "discussions", label: "Discussions" },
+              { id: "course_updates", label: "Sessions & updates" },
+            ] as const
+          ).map((t) => (
+            <button
+              key={t.id}
+              className="academy-filter"
+              aria-pressed={categoryFilter === t.id}
+              onClick={() => setCategoryFilter(t.id)}
+            >
+              {t.label}
+            </button>
           ))}
         </div>
-      ) : notifsError ? (
-        <div className="rounded-panel border border-border-default bg-surface-raised p-6 text-center space-y-3">
-          <AlertCircle className="h-6 w-6 text-text-warning mx-auto" />
-          <p className="text-sm text-text-secondary">
-            Failed to load notifications.
+        <label className="flex h-10 items-center gap-2 rounded-lg border border-border-default bg-surface-card px-3 text-text-muted sm:max-w-[380px]">
+          <Search className="h-4 w-4" />
+          <input
+            className="w-full bg-transparent text-sm outline-none"
+            type="search"
+            aria-label="Search notifications"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search activity"
+          />
+        </label>
+        <div className="flex justify-between">
+          <label className="flex items-center gap-2 text-xs font-medium text-text-secondary">
+            <input
+              type="checkbox"
+              checked={unreadOnly}
+              onChange={(e) => setUnreadOnly(e.target.checked)}
+            />
+            Unread only
+          </label>
+          <p className="text-xs text-text-muted">
+            {filteredNotifications.length} updates
           </p>
-          <Button variant="secondary" size="sm" onClick={() => refetch()}>
-            Retry
-          </Button>
         </div>
-      ) : filteredNotifications.length === 0 ? (
-        <div className="rounded-panel border border-dashed border-border-default bg-surface-raised/50 p-12 text-center space-y-3 max-w-lg mx-auto">
-          <Bell className="h-8 w-8 text-text-muted mx-auto opacity-70" />
-          <h3 className="text-sm font-bold text-text-primary">
-            No notifications in this view
-          </h3>
-          <p className="text-xs text-text-muted leading-relaxed">
-            You are all caught up! Updates regarding live classes, assignments, and discussions will appear here in real time.
+      </div>
+      <section className="academy-card overflow-hidden">
+        {isNotifsLoading ? (
+          <p role="status" className="p-6 text-sm text-text-secondary">
+            Loading activity…
           </p>
-        </div>
-      ) : (
-        <div className="space-y-3">
-          {filteredNotifications.map((notif) => {
-            const isUnread = !notif.readAt;
+        ) : notifsError ? (
+          <div className="p-6 text-sm text-text-secondary">
+            <p>Failed to load notifications.</p>
+            <button className="academy-link mt-2" onClick={() => refetch()}>
+              Retry
+            </button>
+          </div>
+        ) : filteredNotifications.length === 0 ? (
+          <div className="px-5 py-14 text-center">
+            <span className="academy-icon mx-auto rounded-full bg-surface-soft">
+              <Bell className="h-5 w-5" />
+            </span>
+            <h2 className="mt-3 text-base font-bold">You’re all caught up</h2>
+            <p className="mx-auto mt-1 max-w-sm text-xs leading-relaxed text-text-muted">
+              Updates about sessions, coursework, and cohort discussions will
+              show up here.
+            </p>
+            <button
+              className="academy-link mt-3 text-xs font-semibold"
+              onClick={() => {
+                setUnreadOnly(false);
+                setSearch("");
+                setCategoryFilter("all");
+              }}
+            >
+              Show all activity
+            </button>
+          </div>
+        ) : (
+          filteredNotifications.map((notif) => {
             const details = getKindDetails(notif.kind);
             const Icon = details.icon;
-
             return (
-              <div
+              <article
                 key={notif.id}
-                className={`rounded-panel border p-4 sm:p-5 transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xs ${
-                  isUnread
-                    ? "border-action-primary/50 bg-action-primary/5 ring-1 ring-action-primary/20"
-                    : "border-border-default bg-surface-raised hover:border-border-default/80"
-                }`}
+                className={`flex flex-wrap items-start gap-3 border-b border-border-default px-4 py-4 last:border-0 sm:px-5 ${!notif.readAt ? "bg-surface-gold/30" : "hover:bg-surface-canvas"}`}
               >
-                <div className="flex items-start gap-3.5">
-                  <div className={`p-2.5 rounded-full bg-surface-subtle shrink-0 ${details.color}`}>
-                    <Icon className="h-4 w-4" />
+                <span className="academy-icon h-9 w-9">
+                  <Icon className="h-4 w-4" />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-2">
+                    <h2 className="text-sm font-bold">{details.title}</h2>
+                    {!notif.readAt && (
+                      <span className="h-2 w-2 rounded-full bg-action-primary" />
+                    )}
                   </div>
-
-                  <div className="space-y-1">
-                    <div className="flex items-center gap-2">
-                      <h4 className="text-sm font-semibold text-text-primary">
-                        {details.title}
-                      </h4>
-                      {isUnread && (
-                        <span className="h-2 w-2 rounded-full bg-action-primary shrink-0" />
-                      )}
-                    </div>
-
-                    <div className="flex items-center gap-2 text-xs text-text-muted">
-                      <Clock className="h-3 w-3" />
-                      <span>{formatDate(notif.createdAt, "MMM d, yyyy 'at' p")}</span>
-                      <span>•</span>
-                      <span className="capitalize">{notif.category.replace("_", " ")}</span>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-2.5 sm:self-center pt-2 sm:pt-0 border-t sm:border-t-0 border-border-default/60">
-                  {isUnread && (
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      className="text-xs gap-1"
-                      onClick={() => markReadMutation.mutate(notif.id)}
-                      disabled={markReadMutation.isPending}
-                    >
-                      <Check className="h-3.5 w-3.5" />
-                      Mark Read
-                    </Button>
-                  )}
-
-                  <Link href={details.link}>
-                    <Button variant="primary" size="sm" className="text-xs gap-1.5">
-                      <span>{details.linkLabel}</span>
-                      <ArrowRight className="h-3.5 w-3.5" />
-                    </Button>
+                  <p className="mt-1 text-xs text-text-muted">
+                    {formatDate(notif.createdAt, "MMM d, yyyy · HH:mm")} ·{" "}
+                    {notif.category.replaceAll("_", " ")}
+                  </p>
+                  <Link
+                    href={details.link}
+                    className="academy-link mt-2 inline-flex text-xs font-semibold"
+                  >
+                    {details.linkLabel} →
                   </Link>
                 </div>
-              </div>
+                {!notif.readAt && (
+                  <button
+                    className="academy-outline h-8 px-2.5 text-xs font-semibold"
+                    disabled={markReadMutation.isPending}
+                    onClick={() => markReadMutation.mutate(notif.id)}
+                  >
+                    <Check className="h-3.5 w-3.5" />
+                    Mark Read
+                  </button>
+                )}
+              </article>
             );
-          })}
+          })
+        )}
+      </section>
+      <div className="mt-4 flex flex-col justify-between gap-3 rounded-xl border border-border-default bg-surface-soft p-4 sm:flex-row sm:items-center">
+        <div className="flex items-start gap-3">
+          <span className="academy-icon h-8 w-8 bg-surface-card">
+            <Settings2 className="h-4 w-4" />
+          </span>
+          <div>
+            <p className="text-sm font-bold">Choose what you hear about</p>
+            <p className="mt-1 text-xs leading-relaxed text-text-secondary">
+              Adjust in-app notification categories and save your email
+              preferences.
+            </p>
+          </div>
         </div>
-      )}
+        <Link
+          className="academy-outline h-9 px-3.5 text-xs font-semibold"
+          href="/learn/settings?tab=notifications"
+        >
+          Notification settings <ArrowRight className="h-3.5 w-3.5" />
+        </Link>
+      </div>
+      <p className="mt-4 text-xs leading-relaxed text-text-muted">
+        In-app activity is available here. Email delivery is not currently
+        enabled; manage your saved email preference in settings.
+      </p>
     </div>
   );
 }

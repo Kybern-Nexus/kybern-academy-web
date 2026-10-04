@@ -15,7 +15,7 @@ interface MainHeaderProps {
 }
 
 export function MainHeader({
-  bannerText = "Applications for the November 2026 cohort are open",
+  bannerText = "Practical learning. Real momentum.",
   bannerCtaText = "Explore programmes",
   bannerCtaHref = "/#programmes",
 }: MainHeaderProps) {
@@ -23,27 +23,91 @@ export function MainHeader({
   const [mobileMenuOpen, setMobileMenuOpen] = React.useState(false);
   const { isAuthenticated } = useAuth();
 
-  if (pathname?.startsWith("/learn")) {
+  if (pathname?.startsWith("/learn") || pathname?.startsWith("/instructor")) {
     return null;
   }
 
+  if (pathname?.startsWith("/apply")) {
+    return (
+      <header className="sticky top-0 z-30 border-b border-border-default bg-surface-canvas/95 backdrop-blur">
+        <div className="mx-auto flex h-[68px] max-w-[1440px] items-center justify-between px-4 sm:px-7">
+          <Link
+            href="/"
+            className="flex items-center gap-3 rounded-lg"
+            aria-label="Kybern Academy home"
+          >
+            <span className="academy-dark-button grid h-9 w-9 place-items-center rounded-xl font-extrabold">
+              K
+            </span>
+            <span>
+              <b className="font-display block text-sm font-extrabold tracking-tight">
+                kybern
+              </b>
+              <small className="block text-[9px] font-semibold uppercase tracking-[.16em] text-text-muted">
+                Academy · Admissions
+              </small>
+            </span>
+          </Link>
+          <div className="flex items-center gap-3">
+            <ThemeSwitcher size="sm" />
+            <Link
+              href="/"
+              className="text-[10px] font-semibold text-text-secondary"
+            >
+              Exit application
+            </Link>
+          </div>
+        </div>
+      </header>
+    );
+  }
+
+  const compact =
+    pathname?.startsWith("/labs") ||
+    pathname?.startsWith("/alumni") ||
+    pathname?.startsWith("/apply");
+  if (pathname?.startsWith("/alumni/"))
+    return (
+      <header className="sticky top-0 z-40 flex h-[60px] items-center justify-between border-b border-border-default bg-surface-canvas/95 px-4 backdrop-blur sm:px-7">
+        <Link
+          href="/alumni"
+          className="text-[9px] font-bold text-text-secondary"
+        >
+          ← All alumni
+        </Link>
+        <span className="text-[8px] font-bold uppercase tracking-[.13em] text-text-muted">
+          Alumni profile
+        </span>
+        <ThemeSwitcher size="sm" />
+      </header>
+    );
   return (
     <>
       {/* Top Banner Announcement */}
-      <div className="bg-[#20231f] px-4 py-2 text-center text-[11px] font-medium tracking-wide text-white sm:text-xs">
-        <span>{bannerText}</span>{" "}
-        <span className="mx-1 text-[#e4c676]">·</span>
-        <a
-          href={bannerCtaHref}
-          className="underline decoration-white/40 underline-offset-4 hover:text-[#e4c676] transition-colors"
+      {!compact && (
+        <div
+          data-marketing-header
+          className="bg-[#20231f] px-4 py-2 text-center text-[11px] font-medium tracking-wide text-white sm:text-xs"
         >
-          {bannerCtaText} <span aria-hidden="true">↗</span>
-        </a>
-      </div>
+          <span>{bannerText}</span>{" "}
+          <span className="mx-1 text-[#e4c676]">·</span>
+          <a
+            href={bannerCtaHref}
+            className="underline decoration-white/40 underline-offset-4 hover:text-[#e4c676] transition-colors"
+          >
+            {bannerCtaText} <span aria-hidden="true">↗</span>
+          </a>
+        </div>
+      )}
 
       {/* Main Sticky Header */}
-      <header className="sticky top-0 z-40 border-b border-[#e9e6df] bg-[#f8f7f4]/95 backdrop-blur-xl dark:border-[#34362f] dark:bg-[#141612]/95 transition-colors">
-        <div className="mx-auto flex h-[72px] max-w-[1280px] items-center justify-between px-5 sm:px-8">
+      <header
+        data-marketing-header
+        className={`${compact ? "academy-public-header" : ""} sticky top-0 z-40 border-b border-[#e9e6df] bg-[#f8f7f4]/95 backdrop-blur-xl dark:border-[#34362f] dark:bg-[#141612]/95 transition-colors`}
+      >
+        <div
+          className={`mx-auto flex ${compact ? "h-[64px] max-w-[1380px] px-4 sm:px-7" : "h-[72px] max-w-[1280px] px-5 sm:px-8"} items-center justify-between`}
+        >
           {/* Logo */}
           <Link
             href="/"
@@ -63,44 +127,72 @@ export function MainHeader({
             </span>
           </Link>
 
-          {/* Desktop Navigation Links */}
-          <nav className="hidden items-center gap-6 lg:flex" aria-label="Main navigation">
-            <Link
-              className="text-xs font-medium text-[#696a62] transition hover:text-[#20231f] dark:text-[#b5b4aa] dark:hover:text-white"
-              href="/#programmes"
+          {pathname?.startsWith("/labs") ? (
+            <nav
+              className="hidden items-center gap-6 lg:flex"
+              aria-label="Academy"
             >
-              Programmes
-            </Link>
-            <Link
-              className="text-xs font-medium text-[#696a62] transition hover:text-[#20231f] dark:text-[#b5b4aa] dark:hover:text-white"
-              href="/#labs"
-            >
-              Labs
-            </Link>
-            <Link
-              className="text-xs font-medium text-[#696a62] transition hover:text-[#20231f] dark:text-[#b5b4aa] dark:hover:text-white"
-              href="/#approach"
-            >
-              Our approach
-            </Link>
-            <Link
-              className="text-xs font-medium text-[#696a62] transition hover:text-[#20231f] dark:text-[#b5b4aa] dark:hover:text-white"
-              href="/#alumni"
-            >
-              Alumni
-            </Link>
-            <Link
-              className="text-xs font-medium text-[#696a62] transition hover:text-[#20231f] dark:text-[#b5b4aa] dark:hover:text-white"
-              href="/#faq"
-            >
-              FAQs
-            </Link>
-          </nav>
-
+              {[
+                ["Home", "/"],
+                ["Labs", "/labs"],
+                ["Threads", "/learn/discussions"],
+                ["Alumni", "/alumni"],
+                ["Resources", "/learn/courses"],
+              ].map(([label, href]) => (
+                <Link
+                  href={href}
+                  key={href}
+                  aria-current={pathname === href ? "page" : undefined}
+                  className={`text-[10px] font-semibold ${pathname === href ? "text-text-accent" : "text-text-secondary"}`}
+                >
+                  {label}
+                </Link>
+              ))}
+            </nav>
+          ) : (
+            <>
+              {/* Desktop Navigation Links */}
+              <nav
+                className="hidden items-center gap-6 lg:flex"
+                aria-label="Main navigation"
+              >
+                <Link
+                  className="text-xs font-medium text-[#696a62] transition hover:text-[#20231f] dark:text-[#b5b4aa] dark:hover:text-white"
+                  href="/#programmes"
+                >
+                  Programmes
+                </Link>
+                <Link
+                  className="text-xs font-medium text-[#696a62] transition hover:text-[#20231f] dark:text-[#b5b4aa] dark:hover:text-white"
+                  href="/labs"
+                >
+                  Labs
+                </Link>
+                <Link
+                  className="text-xs font-medium text-[#696a62] transition hover:text-[#20231f] dark:text-[#b5b4aa] dark:hover:text-white"
+                  href="/#approach"
+                >
+                  Our approach
+                </Link>
+                <Link
+                  className="text-xs font-medium text-[#696a62] transition hover:text-[#20231f] dark:text-[#b5b4aa] dark:hover:text-white"
+                  href="/alumni"
+                >
+                  Alumni
+                </Link>
+                <Link
+                  className="text-xs font-medium text-[#696a62] transition hover:text-[#20231f] dark:text-[#b5b4aa] dark:hover:text-white"
+                  href="/#faq"
+                >
+                  FAQs
+                </Link>
+              </nav>
+            </>
+          )}
           {/* Desktop Actions */}
           <div className="hidden items-center gap-4 lg:flex">
             <ThemeSwitcher />
-            
+
             {isAuthenticated ? (
               <HeaderAuth />
             ) : (
@@ -158,7 +250,7 @@ export function MainHeader({
             <Link
               onClick={() => setMobileMenuOpen(false)}
               className="rounded-lg px-3 py-2.5 text-sm hover:bg-white dark:hover:bg-[#1d201b] transition-colors"
-              href="/#labs"
+              href="/labs"
             >
               Labs
             </Link>
@@ -172,7 +264,7 @@ export function MainHeader({
             <Link
               onClick={() => setMobileMenuOpen(false)}
               className="rounded-lg px-3 py-2.5 text-sm hover:bg-white dark:hover:bg-[#1d201b] transition-colors"
-              href="/#alumni"
+              href="/alumni"
             >
               Alumni
             </Link>

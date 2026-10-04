@@ -7,11 +7,15 @@ import { usePathname } from "next/navigation";
 export function MainFooter() {
   const pathname = usePathname();
 
-  if (pathname?.startsWith("/learn")) {
+  if (
+    pathname?.startsWith("/learn") ||
+    pathname?.startsWith("/instructor") ||
+    pathname?.startsWith("/apply")
+  ) {
     return null;
   }
   return (
-    <footer className="bg-[#20231f] text-white">
+    <footer data-marketing-footer className="bg-[#20231f] text-white">
       <div className="mx-auto max-w-[1280px] px-5 py-11 sm:px-8">
         <div className="grid gap-9 sm:grid-cols-2 lg:grid-cols-[1.3fr_.7fr_.7fr_1fr]">
           <div>
@@ -29,7 +33,8 @@ export function MainFooter() {
               </span>
             </Link>
             <p className="mt-4 max-w-xs text-[10px] leading-5 text-white/50">
-              Practical learning for people ready to make a meaningful next move.
+              Practical learning for people ready to make a meaningful next
+              move.
             </p>
           </div>
 
@@ -96,15 +101,22 @@ export function MainFooter() {
               href="mailto:academy@kybern.io"
               className="mt-2 inline-flex items-center gap-2 text-[11px] font-semibold text-[#e3c875] hover:text-white transition-colors"
             >
-              academy@kybern.io <ArrowUpRight className="h-3 w-3" aria-hidden="true" />
+              academy@kybern.io{" "}
+              <ArrowUpRight className="h-3 w-3" aria-hidden="true" />
             </a>
           </div>
         </div>
 
         <div className="mt-10 flex flex-col justify-between gap-3 border-t border-white/10 pt-5 text-[9px] text-white/40 sm:flex-row">
-          <span>&copy; {new Date().getFullYear()} Kybern Academy. Learn with purpose.</span>
+          <span>
+            &copy; {new Date().getFullYear()} Kybern Academy. Learn with
+            purpose.
+          </span>
           <div className="flex gap-5">
-            <Link className="hover:text-white transition-colors" href="/privacy">
+            <Link
+              className="hover:text-white transition-colors"
+              href="/privacy"
+            >
               Privacy
             </Link>
             <Link className="hover:text-white transition-colors" href="/terms">

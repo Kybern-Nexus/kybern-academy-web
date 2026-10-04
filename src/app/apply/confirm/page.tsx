@@ -18,36 +18,7 @@ import {
   CheckCircle2,
 } from "lucide-react";
 
-let parsed = false;
-let capturedToken: string | null = null;
-
-function getHashTokenSnapshot(): string | null {
-  if (typeof window === "undefined") return null;
-  if (!parsed) {
-    parsed = true;
-    const hashStr = window.location.hash.startsWith("#")
-      ? window.location.hash.slice(1)
-      : window.location.hash;
-    const params = new URLSearchParams(hashStr);
-    const raw = params.get("token");
-
-    // Immediately remove hash from browser history before API interaction
-    if (window.location.hash) {
-      window.history.replaceState(
-        null,
-        "",
-        window.location.pathname + window.location.search
-      );
-    }
-    capturedToken = raw && raw.trim().length > 0 ? raw.trim() : null;
-  }
-  return capturedToken;
-}
-
-export function resetHashTokenSnapshotForTesting(): void {
-  parsed = false;
-  capturedToken = null;
-}
+import { getHashTokenSnapshot } from "@/lib/auth/application-link";
 
 export default function ConfirmPage() {
   const router = useRouter();
@@ -55,7 +26,7 @@ export default function ConfirmPage() {
   const token = React.useSyncExternalStore(
     () => () => {},
     getHashTokenSnapshot,
-    () => null
+    () => null,
   );
 
   const { isLoading, isSuccess, error, refetch } = useQuery({
@@ -114,17 +85,24 @@ export default function ConfirmPage() {
                   Verifying your admissions link...
                 </h2>
                 <p className="text-xs text-text-secondary max-w-sm">
-                  Establishing a secure, encrypted applicant session with Kybern Gateway.
+                  Establishing a secure, encrypted applicant session with Kybern
+                  Gateway.
                 </p>
               </div>
 
               <div className="mt-4 w-full max-w-xs space-y-2 rounded-xl border border-border-default bg-surface-subtle/50 p-3.5 text-left text-xs text-text-secondary">
                 <div className="flex items-center gap-2">
-                  <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" aria-hidden="true" />
+                  <CheckCircle2
+                    className="h-3.5 w-3.5 text-emerald-600"
+                    aria-hidden="true"
+                  />
                   <span>Confirming link</span>
                 </div>
                 <div className="flex items-center gap-2">
-                  <Loader2 className="h-3.5 w-3.5 animate-spin text-[#c39a3b]" aria-hidden="true" />
+                  <Loader2
+                    className="h-3.5 w-3.5 animate-spin text-[#c39a3b]"
+                    aria-hidden="true"
+                  />
                   <span>Starting secure session</span>
                 </div>
               </div>
@@ -171,8 +149,9 @@ export default function ConfirmPage() {
                   This access link is invalid or has expired
                 </h2>
                 <p className="text-xs text-text-secondary max-w-md mx-auto leading-relaxed">
-                  Admissions access links are single-use and expire after a short
-                  window. Please request a new access link with your email address.
+                  Admissions access links are single-use and expire after a
+                  short window. Please request a new access link with your email
+                  address.
                 </p>
               </div>
 
@@ -206,7 +185,8 @@ export default function ConfirmPage() {
                   We couldn’t verify your access link right now
                 </h2>
                 <p className="text-xs text-text-secondary max-w-md mx-auto leading-relaxed">
-                  Admissions authentication is temporarily unreachable. Please try again shortly.
+                  Admissions authentication is temporarily unreachable. Please
+                  try again shortly.
                 </p>
               </div>
 

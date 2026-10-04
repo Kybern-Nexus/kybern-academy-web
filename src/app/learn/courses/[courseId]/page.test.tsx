@@ -9,6 +9,7 @@ const mockReplace = vi.fn();
 
 vi.mock("next/navigation", () => ({
   useParams: () => ({ courseId: "course-123" }),
+  useSearchParams: () => new URLSearchParams("week=1"),
   useRouter: () => ({
     push: vi.fn(),
     replace: mockReplace,
@@ -24,7 +25,7 @@ function renderWithClient(ui: React.ReactElement) {
     },
   });
   return render(
-    <QueryClientProvider client={queryClient}>{ui}</QueryClientProvider>
+    <QueryClientProvider client={queryClient}>{ui}</QueryClientProvider>,
   );
 }
 
@@ -48,8 +49,9 @@ describe("CourseWorkspacePage", () => {
       cohortId: "cohort-1",
       leadInstructorAssignmentId: "inst-1",
       code: "DIST-SYS-101",
-      name: "Distributed Systems Engineering",
-      description: "Master raft consensus, multi-region database topology, and gRPC.",
+      name: "Foundations of Consensus & Replication",
+      description:
+        "Master raft consensus, multi-region database topology, and gRPC.",
       tuitionAmountMinor: 100000000,
       currency: "NGN",
       installmentTerms: null,
@@ -76,7 +78,11 @@ describe("CourseWorkspacePage", () => {
 
   const mockCurriculum = {
     data: {
-      version: { id: "cur-1", courseId: "course-123", status: "published" as const },
+      version: {
+        id: "cur-1",
+        courseId: "course-123",
+        status: "published" as const,
+      },
       weeks: [
         {
           id: "week-1",
@@ -135,6 +141,8 @@ describe("CourseWorkspacePage", () => {
       sessionId: "s1",
       isLoading: false,
       isAuthenticated: true,
+      mustChangePassword: false,
+      changeFirstLoginPassword: vi.fn(),
       login: vi.fn(),
       logout: vi.fn(),
       refetchUser: vi.fn(),
@@ -145,11 +153,11 @@ describe("CourseWorkspacePage", () => {
     });
 
     vi.spyOn(academyApi, "getPublishedCourseCurriculum").mockResolvedValue(
-      mockCurriculum as unknown as academyApi.CurriculumContentSuccess
+      mockCurriculum as unknown as academyApi.CurriculumContentSuccess,
     );
 
     vi.spyOn(academyApi, "listCourseClassSessions").mockResolvedValue(
-      mockSessions as unknown as academyApi.ClassSessionListSuccess
+      mockSessions as unknown as academyApi.ClassSessionListSuccess,
     );
 
     vi.spyOn(academyApi, "getMyAttendanceHistory").mockResolvedValue({
@@ -160,10 +168,12 @@ describe("CourseWorkspacePage", () => {
     renderWithClient(<CourseWorkspacePage />);
 
     expect(
-      await screen.findByRole("heading", { name: "Distributed Systems Engineering" })
+      await screen.findByRole("heading", {
+        name: "Foundations of Consensus & Replication",
+      }),
     ).toBeInTheDocument();
     expect(
-      screen.getByText("Foundations of Consensus & Replication")
+      screen.getByText("Foundations of Consensus & Replication"),
     ).toBeInTheDocument();
     expect(screen.getByText("Consensus Starter Code")).toBeInTheDocument();
   });
@@ -180,6 +190,8 @@ describe("CourseWorkspacePage", () => {
       sessionId: "s1",
       isLoading: false,
       isAuthenticated: true,
+      mustChangePassword: false,
+      changeFirstLoginPassword: vi.fn(),
       login: vi.fn(),
       logout: vi.fn(),
       refetchUser: vi.fn(),
@@ -189,10 +201,10 @@ describe("CourseWorkspacePage", () => {
       data: { enrollments: [mockEnrollment] },
     });
     vi.spyOn(academyApi, "getPublishedCourseCurriculum").mockResolvedValue(
-      mockCurriculum as unknown as academyApi.CurriculumContentSuccess
+      mockCurriculum as unknown as academyApi.CurriculumContentSuccess,
     );
     vi.spyOn(academyApi, "listCourseClassSessions").mockResolvedValue(
-      mockSessions as unknown as academyApi.ClassSessionListSuccess
+      mockSessions as unknown as academyApi.ClassSessionListSuccess,
     );
     vi.spyOn(academyApi, "getMyAttendanceHistory").mockResolvedValue({
       data: [],
@@ -228,10 +240,12 @@ describe("CourseWorkspacePage", () => {
 
     // Verify session is listed
     expect(
-      await screen.findByText("Live Lecture: Raft Leader Election")
+      await screen.findByText("Live Lecture: Raft Leader Election"),
     ).toBeInTheDocument();
 
-    const joinBtn = screen.getByRole("button", { name: /Join Live Classroom/i });
+    const joinBtn = screen.getByRole("button", {
+      name: /Join Live Classroom/i,
+    });
     fireEvent.click(joinBtn);
 
     await waitFor(() => {
@@ -239,7 +253,7 @@ describe("CourseWorkspacePage", () => {
       expect(openSpy).toHaveBeenCalledWith(
         "https://meet.kybern.edu/room-abc",
         "_blank",
-        "noopener,noreferrer"
+        "noopener,noreferrer",
       );
     });
   });
@@ -256,6 +270,8 @@ describe("CourseWorkspacePage", () => {
       sessionId: "s1",
       isLoading: false,
       isAuthenticated: true,
+      mustChangePassword: false,
+      changeFirstLoginPassword: vi.fn(),
       login: vi.fn(),
       logout: vi.fn(),
       refetchUser: vi.fn(),
@@ -266,7 +282,7 @@ describe("CourseWorkspacePage", () => {
       data: { enrollments: [] },
     });
     vi.spyOn(academyApi, "getPublishedCourseCurriculum").mockResolvedValue(
-      mockCurriculum as unknown as academyApi.CurriculumContentSuccess
+      mockCurriculum as unknown as academyApi.CurriculumContentSuccess,
     );
     vi.spyOn(academyApi, "listCourseClassSessions").mockResolvedValue({
       data: [],
@@ -280,7 +296,7 @@ describe("CourseWorkspacePage", () => {
     renderWithClient(<CourseWorkspacePage />);
 
     expect(
-      await screen.findByText("Course Enrollment Required")
+      await screen.findByText("Course Enrollment Required"),
     ).toBeInTheDocument();
   });
 });

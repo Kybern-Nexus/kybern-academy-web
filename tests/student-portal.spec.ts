@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 import path from "path";
 
-const ARTIFACTS_DIR = "/Users/mac/.gemini/antigravity-ide/brain/f78cfdcf-115b-442f-aa07-82f4e2621f1a";
+const ARTIFACTS_DIR = path.resolve("test-results/academy");
 
 test.describe("Student Portal End-to-End Visual & Functional Tests", () => {
   test("Login and verify all redesigned student portal screens", async ({ page }) => {
@@ -15,7 +15,7 @@ test.describe("Student Portal End-to-End Visual & Functional Tests", () => {
     await page.screenshot({ path: path.join(ARTIFACTS_DIR, "test_01_login_page.png") });
 
     // 2. Perform Login with User Credentials
-    console.log("Entering credentials for ifeoluwashola06@gmail.com...");
+    test.skip(!process.env.ACADEMY_TEST_EMAIL || !process.env.ACADEMY_TEST_PASSWORD, "Provide dedicated test-account credentials to run this flow.");
     await page.fill('input[type="email"], input[name="email"], #email', "ifeoluwashola06@gmail.com");
     await page.fill('input[type="password"], input[name="password"], #password', "IfeoluwasholaAdaralegbe.1");
     await page.screenshot({ path: path.join(ARTIFACTS_DIR, "test_02_login_filled.png") });
