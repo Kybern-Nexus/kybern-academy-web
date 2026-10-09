@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useState, useMemo } from "react";
+import { Suspense, useState, useMemo, useEffect } from "react";
 import Link from "next/link";
 import { useParams, useSearchParams, useRouter } from "next/navigation";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -12,6 +12,7 @@ import {
   getMyAttendanceHistory,
 } from "@/lib/api/academy";
 import { useEnrollments, QueryState } from "@/components/academy/workspace";
+import { RecordingPlayer } from "@/components/academy/recording-player";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { formatDate } from "@/lib/format";
@@ -53,8 +54,12 @@ function CourseWorkspace() {
   const navigate = (target: string) =>
     router.replace(`/learn/courses/${courseId}${target}`, { scroll: false });
 
-  const [scheduleFilter, setScheduleFilter] = useState<"all" | "upcoming" | "recorded">("all");
-  const [selectedSessionId, setSelectedSessionId] = useState<string | null>(null);
+  const [scheduleFilter, setScheduleFilter] = useState<
+    "all" | "upcoming" | "recorded"
+  >("all");
+  const [selectedSessionId, setSelectedSessionId] = useState<string | null>(
+    null,
+  );
   const [selectedRecording, setSelectedRecording] = useState<{
     id: string;
     title: string;
@@ -99,13 +104,18 @@ function CourseWorkspace() {
 
   const weeks = useMemo(() => {
     return curriculum.data?.data?.weeks
-      ? curriculum.data.data.weeks.slice().sort((a, b) => a.position - b.position)
+      ? curriculum.data.data.weeks
+          .slice()
+          .sort((a, b) => a.position - b.position)
       : [];
-  }, [curriculum.data?.data?.weeks]);
+  }, [curriculum.data]);
 
   const activeWeek = weeks.find((w) => w.position === weekNumber) ?? weeks[0];
 
-  const allSessions = useMemo(() => sessions.data?.data ?? [], [sessions.data?.data]);
+  const allSessions = useMemo(
+    () => sessions.data?.data ?? [],
+    [sessions.data?.data],
+  );
 
   const weekSessions = useMemo(() => {
     if (!activeWeek) return allSessions;
@@ -116,7 +126,15 @@ function CourseWorkspace() {
     return allSessions.flatMap((s) => s.recordings);
   }, [allSessions]);
 
-  const now = useMemo(() => Date.now(), []);
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 15000);
+    return () => window.clearInterval(timer);
+  }, []);
+  const canJoin = (session: (typeof allSessions)[number]) =>
+    (session.status === "scheduled" || session.status === "live") &&
+    now >= new Date(session.startsAt).getTime() - 15 * 60 * 1000 &&
+    now < new Date(session.endsAt).getTime();
 
   const nextSession = useMemo(() => {
     return allSessions
@@ -150,11 +168,17 @@ function CourseWorkspace() {
 
   const currentAssignment = useMemo(() => {
     if (!activeWeek) return null;
-    return assignments.data?.data.find((a) => a.curriculumWeekId === activeWeek.id) ?? null;
+    return (
+      assignments.data?.data.find(
+        (a) => a.curriculumWeekId === activeWeek.id,
+      ) ?? null
+    );
   }, [activeWeek, assignments.data?.data]);
 
   const primaryRecording = useMemo(() => {
-    const sessionWithRecording = weekSessions.find((s) => s.recordings && s.recordings.length > 0);
+    const sessionWithRecording = weekSessions.find(
+      (s) => s.recordings && s.recordings.length > 0,
+    );
     return sessionWithRecording?.recordings[0] ?? null;
   }, [weekSessions]);
 
@@ -165,16 +189,32 @@ function CourseWorkspace() {
 
   // Determine week completion state
   const weekState = useMemo(() => {
-    if (!weekSessions.length) return { label: "Upcoming", color: "bg-[#aaa99f]", pill: "bg-[#f0eee8] text-[#77776f] dark:bg-[#252820] dark:text-[#aaa99f]" };
+    if (!weekSessions.length)
+      return {
+        label: "Upcoming",
+        color: "bg-[#aaa99f]",
+        pill: "bg-[#f0eee8] text-[#77776f] dark:bg-[#252820] dark:text-[#aaa99f]",
+      };
     const allCompleted = weekSessions.every((s) => s.status === "completed");
-    if (allCompleted) return { label: "Completed", color: "bg-[#67856b]", pill: "bg-[#edf2eb] text-[#4e694f] dark:bg-[#1a2e1d] dark:text-[#7ba181]" };
-    return { label: "In progress", color: "bg-[#c39a3b]", pill: "bg-[#f1ead7] text-[#80672d] dark:bg-[#302b1d] dark:text-[#e4c676]" };
+    if (allCompleted)
+      return {
+        label: "Completed",
+        color: "bg-[#67856b]",
+        pill: "bg-[#edf2eb] text-[#4e694f] dark:bg-[#1a2e1d] dark:text-[#7ba181]",
+      };
+    return {
+      label: "In progress",
+      color: "bg-[#c39a3b]",
+      pill: "bg-[#f1ead7] text-[#80672d] dark:bg-[#302b1d] dark:text-[#e4c676]",
+    };
   }, [weekSessions]);
 
   const completedWeeksCount = useMemo(() => {
     return weeks.filter((w) => {
       const wSessions = allSessions.filter((s) => s.curriculumWeekId === w.id);
-      return wSessions.length > 0 && wSessions.every((s) => s.status === "completed");
+      return (
+        wSessions.length > 0 && wSessions.every((s) => s.status === "completed")
+      );
     }).length;
   }, [weeks, allSessions]);
 
@@ -182,9 +222,17 @@ function CourseWorkspace() {
     ? Math.round((completedWeeksCount / weeks.length) * 100)
     : 0;
 
-  const downloadCalendarReminder = (session: { title: string; startsAt: string; endsAt: string }) => {
-    const start = new Date(session.startsAt).toISOString().replace(/-|:|\.\d+/g, "");
-    const end = new Date(session.endsAt).toISOString().replace(/-|:|\.\d+/g, "");
+  const downloadCalendarReminder = (session: {
+    title: string;
+    startsAt: string;
+    endsAt: string;
+  }) => {
+    const start = new Date(session.startsAt)
+      .toISOString()
+      .replace(/-|:|\.\d+/g, "");
+    const end = new Date(session.endsAt)
+      .toISOString()
+      .replace(/-|:|\.\d+/g, "");
     const ics = [
       "BEGIN:VCALENDAR",
       "VERSION:2.0",
@@ -250,7 +298,8 @@ function CourseWorkspace() {
                   </div>
                   <span className="inline-flex items-center gap-1.5 self-start rounded-full bg-[#edf2eb] px-3 py-1.5 text-xs font-bold text-[#4e694f] dark:bg-[#1a2e1d] dark:text-[#7ba181]">
                     <span className="h-1.5 w-1.5 rounded-full bg-[#67856b]"></span>
-                    {enrollment.status.replace("_", " ")} · {weeks.length} modules
+                    {enrollment.status.replace("_", " ")} · {weeks.length}{" "}
+                    modules
                   </span>
                 </div>
 
@@ -270,14 +319,18 @@ function CourseWorkspace() {
                         Keep your learning moving.
                       </h2>
                       <p className="mt-1 max-w-xl text-xs sm:text-sm leading-relaxed text-[#77776f] dark:text-[#aaa99f]">
-                        Each module brings your live class, recording, materials, lab, and assignment into one place.
+                        Each module brings your live class, recording,
+                        materials, lab, and assignment into one place.
                       </p>
                       <div className="mt-4">
                         <div className="mb-1.5 flex items-center justify-between text-xs">
                           <span className="font-semibold text-text-primary">
-                            {completedWeeksCount} of {weeks.length} modules complete
+                            {completedWeeksCount} of {weeks.length} modules
+                            complete
                           </span>
-                          <span className="text-[#85847b]">{progressPercent}%</span>
+                          <span className="text-[#85847b]">
+                            {progressPercent}%
+                          </span>
                         </div>
                         <div className="h-2 overflow-hidden rounded-full bg-[#eeece6] dark:bg-[#30322c]">
                           <div
@@ -292,14 +345,16 @@ function CourseWorkspace() {
                     {nextSession ? (
                       <button
                         onClick={() => {
-                          if (nextSessionWeek) navigate(`?week=${nextSessionWeek.position}`);
+                          if (nextSessionWeek)
+                            navigate(`?week=${nextSessionWeek.position}`);
                           else setSelectedSessionId(nextSession.id);
                         }}
                         className="group rounded-xl border border-[#e7dfc9] bg-[#f6f2e7] p-4 text-left hover:border-[#c9b77e] dark:border-[#4a422c] dark:bg-[#28251c] transition"
                       >
                         <div className="flex items-center justify-between">
                           <span className="text-xs font-bold uppercase tracking-[.12em] text-[#80672d] dark:text-[#d4bd7b]">
-                            Up next · {formatDate(nextSession.startsAt, "EEEE, d MMMM")}
+                            Up next ·{" "}
+                            {formatDate(nextSession.startsAt, "EEEE, d MMMM")}
                           </span>
                           <ArrowUpRight className="h-4 w-4 text-[#80672d] dark:text-[#d4bd7b]" />
                         </div>
@@ -308,19 +363,25 @@ function CourseWorkspace() {
                         </h3>
                         <p className="mt-1 flex items-center gap-1.5 text-xs text-[#77776f] dark:text-[#aaa99f]">
                           <Clock className="h-3.5 w-3.5" />
-                          {formatDate(nextSession.startsAt, "HH:mm")}–{formatDate(nextSession.endsAt, "HH:mm")} Local
+                          {formatDate(nextSession.startsAt, "HH:mm")}–
+                          {formatDate(nextSession.endsAt, "HH:mm")} Local
                           <span>·</span>
                           <Video className="h-3.5 w-3.5" />
                           Live class
                         </p>
                         <span className="mt-3 inline-flex items-center gap-1.5 rounded-lg bg-[#20231f] px-3 py-1.5 text-xs font-bold text-white group-hover:bg-[#393c35] dark:bg-[#c39a3b] dark:text-[#20231f] transition">
-                          See session details <ArrowRight className="h-3.5 w-3.5" />
+                          See session details{" "}
+                          <ArrowRight className="h-3.5 w-3.5" />
                         </span>
                       </button>
                     ) : (
                       <div className="rounded-xl border border-[#e8e5de] bg-[#f8f7f4] p-4 text-xs text-[#85847b] dark:border-[#34362f] dark:bg-[#20231f]">
-                        <p className="font-semibold text-text-primary">No live session scheduled</p>
-                        <p className="mt-1">Check back soon or explore weekly modules below.</p>
+                        <p className="font-semibold text-text-primary">
+                          No live session scheduled
+                        </p>
+                        <p className="mt-1">
+                          Check back soon or explore weekly modules below.
+                        </p>
                       </div>
                     )}
                   </div>
@@ -365,7 +426,8 @@ function CourseWorkspace() {
                         Your weekly modules
                       </h2>
                       <p className="mt-0.5 text-xs text-[#85847b]">
-                        Open any week for its exact schedule, recording, tasks, and resources.
+                        Open any week for its exact schedule, recording, tasks,
+                        and resources.
                       </p>
                     </div>
                     <div className="flex items-center gap-2">
@@ -393,10 +455,24 @@ function CourseWorkspace() {
                   >
                     <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
                       {weeks.map((w) => {
-                        const wSessions = allSessions.filter((s) => s.curriculumWeekId === w.id);
-                        const wRecordings = wSessions.flatMap((s) => s.recordings);
-                        const isAllCompleted = wSessions.length > 0 && wSessions.every((s) => s.status === "completed");
-                        const statusText = isAllCompleted ? "Completed" : wSessions.some((s) => s.status === "live" || s.status === "scheduled") ? "In progress" : "Upcoming";
+                        const wSessions = allSessions.filter(
+                          (s) => s.curriculumWeekId === w.id,
+                        );
+                        const wRecordings = wSessions.flatMap(
+                          (s) => s.recordings,
+                        );
+                        const isAllCompleted =
+                          wSessions.length > 0 &&
+                          wSessions.every((s) => s.status === "completed");
+                        const statusText = isAllCompleted
+                          ? "Completed"
+                          : wSessions.some(
+                                (s) =>
+                                  s.status === "live" ||
+                                  s.status === "scheduled",
+                              )
+                            ? "In progress"
+                            : "Upcoming";
 
                         return (
                           <button
@@ -429,7 +505,10 @@ function CourseWorkspace() {
                             <div className="mt-3 flex items-center justify-between border-t border-[#efede7] pt-2.5 text-xs text-[#85847b] dark:border-[#34362f]">
                               <span>Week {pad(w.position)}</span>
                               <span className="flex items-center gap-1 font-semibold text-[#80672d] dark:text-[#d4bd7b]">
-                                {wRecordings.length} {wRecordings.length === 1 ? "recording" : "recordings"}
+                                {wRecordings.length}{" "}
+                                {wRecordings.length === 1
+                                  ? "recording"
+                                  : "recordings"}
                                 <ArrowRight className="h-3 w-3" />
                               </span>
                             </div>
@@ -440,7 +519,8 @@ function CourseWorkspace() {
 
                     {!weeks.length && (
                       <div className="rounded-xl border border-dashed border-[#e8e5de] p-8 text-center text-xs text-[#85847b] dark:border-[#34362f]">
-                        Curriculum modules are being prepared by your instructor.
+                        Curriculum modules are being prepared by your
+                        instructor.
                       </div>
                     )}
                   </QueryState>
@@ -463,7 +543,11 @@ function CourseWorkspace() {
                       </div>
                       {recordings.length > 0 && (
                         <button
-                          onClick={() => setSelectedRecording(recordings[recordings.length - 1])}
+                          onClick={() =>
+                            setSelectedRecording(
+                              recordings[recordings.length - 1],
+                            )
+                          }
                           className="grid h-9 w-9 place-items-center rounded-full bg-[#20231f] text-white hover:scale-105 dark:bg-[#c39a3b] dark:text-[#20231f] transition"
                           aria-label="Play latest recording"
                         >
@@ -474,7 +558,11 @@ function CourseWorkspace() {
 
                     {recordings.length > 0 ? (
                       <button
-                        onClick={() => setSelectedRecording(recordings[recordings.length - 1])}
+                        onClick={() =>
+                          setSelectedRecording(
+                            recordings[recordings.length - 1],
+                          )
+                        }
                         className="recording-bg group relative mt-3 flex h-[120px] w-full items-center justify-center overflow-hidden rounded-lg border border-[#343a43] bg-[#171d26] text-left transition"
                       >
                         <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_70%_0%,rgba(195,154,59,.22),transparent_45%),linear-gradient(135deg,#283039,#11161d_68%)]"></div>
@@ -496,7 +584,8 @@ function CourseWorkspace() {
                       </div>
                     )}
                     <p className="mt-2 text-xs leading-relaxed text-[#85847b]">
-                      Watch the class again, review session notes, or continue from your last position.
+                      Watch the class again, review session notes, or continue
+                      from your last position.
                     </p>
                   </div>
 
@@ -511,7 +600,8 @@ function CourseWorkspace() {
                           Your attendance
                         </p>
                         <h3 className="font-display text-sm font-bold">
-                          {allSessions.length > 0 && attendedCount / allSessions.length >= 0.75
+                          {allSessions.length > 0 &&
+                          attendedCount / allSessions.length >= 0.75
                             ? "Good momentum"
                             : "Session check-in"}
                         </h3>
@@ -520,10 +610,13 @@ function CourseWorkspace() {
                     <div className="mt-4 flex items-end justify-between">
                       <div>
                         <b className="font-display text-2xl font-extrabold sm:text-3xl">
-                          {allSessions.length ? `${Math.round((attendedCount / allSessions.length) * 100)}%` : "—"}
+                          {allSessions.length
+                            ? `${Math.round((attendedCount / allSessions.length) * 100)}%`
+                            : "—"}
                         </b>
                         <p className="text-xs text-[#85847b]">
-                          {attendedCount} of {allSessions.length} sessions attended
+                          {attendedCount} of {allSessions.length} sessions
+                          attended
                         </p>
                       </div>
                     </div>
@@ -536,7 +629,8 @@ function CourseWorkspace() {
                       ></div>
                     </div>
                     <p className="mt-2.5 text-xs text-[#85847b]">
-                      Attendance follows your check-in when you join a live session.
+                      Attendance follows your check-in when you join a live
+                      session.
                     </p>
                   </div>
                 </div>
@@ -563,7 +657,8 @@ function CourseWorkspace() {
                       Class Sessions & Recordings
                     </button>
                     <p className="text-xs font-bold uppercase tracking-[.13em] text-[#98782e]">
-                      MODULE {pad(activeWeek?.position ?? 1)} · {enrollment.cohort.name.toUpperCase()}
+                      MODULE {pad(activeWeek?.position ?? 1)} ·{" "}
+                      {enrollment.cohort.name.toUpperCase()}
                     </p>
                     <h1 className="font-display mt-1.5 text-2xl font-extrabold tracking-[-.045em] text-text-primary sm:text-3xl">
                       {activeWeek?.title ?? "Loading module…"}
@@ -572,8 +667,12 @@ function CourseWorkspace() {
                       {activeWeek?.summary}
                     </p>
                   </div>
-                  <span className={`inline-flex items-center gap-1.5 self-start rounded-full px-3 py-1.5 text-xs font-bold ${weekState.pill}`}>
-                    <span className={`h-2 w-2 rounded-full ${weekState.color}`}></span>
+                  <span
+                    className={`inline-flex items-center gap-1.5 self-start rounded-full px-3 py-1.5 text-xs font-bold ${weekState.pill}`}
+                  >
+                    <span
+                      className={`h-2 w-2 rounded-full ${weekState.color}`}
+                    ></span>
                     {weekState.label}
                   </span>
                 </div>
@@ -594,14 +693,16 @@ function CourseWorkspace() {
                           </p>
                         </div>
                         <span className="rounded-full bg-[#f0eee8] px-2.5 py-1 text-xs font-semibold text-[#696a62] dark:bg-[#252820] dark:text-[#aaa99f]">
-                          {weekSessions.length} {weekSessions.length === 1 ? "session" : "sessions"}
+                          {weekSessions.length}{" "}
+                          {weekSessions.length === 1 ? "session" : "sessions"}
                         </span>
                       </div>
 
                       <div>
                         {weekSessions.map((s) => {
                           const isAttended = attendedSessionIds.has(s.id);
-                          const hasRecordings = s.recordings && s.recordings.length > 0;
+                          const hasRecordings =
+                            s.recordings && s.recordings.length > 0;
 
                           return (
                             <article
@@ -649,10 +750,13 @@ function CourseWorkspace() {
                                   )}
                                 </div>
                                 <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[#85847b]">
-                                  <span>{formatDate(s.startsAt, "EEEE, d MMMM")}</span>
+                                  <span>
+                                    {formatDate(s.startsAt, "EEEE, d MMMM")}
+                                  </span>
                                   <span>·</span>
                                   <span>
-                                    {formatDate(s.startsAt, "HH:mm")}–{formatDate(s.endsAt, "HH:mm")} Local
+                                    {formatDate(s.startsAt, "HH:mm")}–
+                                    {formatDate(s.endsAt, "HH:mm")} Local
                                   </span>
                                 </p>
                                 {s.status === "scheduled" && (
@@ -665,26 +769,32 @@ function CourseWorkspace() {
                               <div className="flex shrink-0 flex-col items-end gap-1.5">
                                 {hasRecordings ? (
                                   <button
-                                    onClick={() => setSelectedRecording(s.recordings[0])}
+                                    onClick={() =>
+                                      setSelectedRecording(s.recordings[0])
+                                    }
                                     className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[#e2dfd7] px-3 text-xs font-bold hover:border-[#c9b77e] dark:border-[#34362f] transition"
                                   >
-                                    <Play className="h-3.5 w-3.5" /> Watch recording
+                                    <Play className="h-3.5 w-3.5" /> Watch
+                                    recording
                                   </button>
                                 ) : (
                                   <button
                                     onClick={() => {
-                                      if (s.status === "live") {
+                                      if (canJoin(s)) {
                                         join.mutate(s.id);
                                       } else {
                                         setSelectedSessionId(s.id);
                                       }
                                     }}
-                                    disabled={join.isPending && join.variables === s.id}
+                                    disabled={
+                                      join.isPending && join.variables === s.id
+                                    }
                                     className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#20231f] px-3 text-xs font-bold text-white hover:bg-[#393c35] dark:bg-[#c39a3b] dark:text-[#20231f] transition"
                                   >
                                     <Video className="h-3.5 w-3.5" />
-                                    {s.status === "live"
-                                      ? join.isPending && join.variables === s.id
+                                    {canJoin(s)
+                                      ? join.isPending &&
+                                        join.variables === s.id
                                         ? "Joining…"
                                         : "Join Live Classroom"
                                       : "Session details"}
@@ -710,7 +820,8 @@ function CourseWorkspace() {
                               No sessions scheduled here yet.
                             </p>
                             <p className="mt-1">
-                              Class sessions for this module will appear once published by your instructor.
+                              Class sessions for this module will appear once
+                              published by your instructor.
                             </p>
                           </div>
                         )}
@@ -746,7 +857,8 @@ function CourseWorkspace() {
                         href="/learn/assignments"
                         className="mt-3.5 inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#c39a3b] px-3.5 text-xs font-bold text-[#20231f] hover:bg-[#d0a94e] transition"
                       >
-                        Open assignment brief <ArrowRight className="h-3.5 w-3.5" />
+                        Open assignment brief{" "}
+                        <ArrowRight className="h-3.5 w-3.5" />
                       </Link>
                     </section>
                   </div>
@@ -761,7 +873,9 @@ function CourseWorkspace() {
                             Session recording
                           </h2>
                           <p className="mt-0.5 text-xs text-[#85847b]">
-                            {primaryRecording ? primaryRecording.title : "From completed lectures"}
+                            {primaryRecording
+                              ? primaryRecording.title
+                              : "From completed lectures"}
                           </p>
                         </div>
                         <Video className="h-4 w-4 text-[#80672d]" />
@@ -770,7 +884,9 @@ function CourseWorkspace() {
                       {primaryRecording ? (
                         <div>
                           <button
-                            onClick={() => setSelectedRecording(primaryRecording)}
+                            onClick={() =>
+                              setSelectedRecording(primaryRecording)
+                            }
                             className="recording-bg group relative flex aspect-video w-full items-center justify-center overflow-hidden bg-[#171d26] text-left transition"
                           >
                             <span className="absolute inset-0 bg-[radial-gradient(ellipse_at_70%_0%,rgba(195,154,59,.22),transparent_45%),linear-gradient(135deg,#283039,#11161d_68%)]"></span>
@@ -792,7 +908,9 @@ function CourseWorkspace() {
                               <span className="h-1 flex-1 rounded-full bg-white/25">
                                 <span className="block h-full w-[34%] rounded-full bg-[#c39a3b]"></span>
                               </span>
-                              <span className="font-mono text-[10px] text-white/80">Available</span>
+                              <span className="font-mono text-[10px] text-white/80">
+                                Available
+                              </span>
                             </span>
                           </button>
                           <div className="flex items-center justify-between border-t border-[#e8e5de] px-3.5 py-2.5 dark:border-[#34362f]">
@@ -800,7 +918,9 @@ function CourseWorkspace() {
                               Recording ready to watch
                             </span>
                             <button
-                              onClick={() => setSelectedRecording(primaryRecording)}
+                              onClick={() =>
+                                setSelectedRecording(primaryRecording)
+                              }
                               className="text-xs font-bold text-[#80672d] hover:underline"
                             >
                               Watch recording
@@ -814,7 +934,8 @@ function CourseWorkspace() {
                             No recording yet
                           </b>
                           <p className="mt-1 max-w-[200px] text-xs leading-relaxed text-[#85847b]">
-                            When your instructor publishes a recording, it will appear here.
+                            When your instructor publishes a recording, it will
+                            appear here.
                           </p>
                         </div>
                       )}
@@ -876,7 +997,8 @@ function CourseWorkspace() {
                             Take it to your cohort
                           </h2>
                           <p className="mt-1 text-xs leading-relaxed text-[#77776f] dark:text-[#aaa99f]">
-                            Share a question or discuss a trade-off you ran into this week.
+                            Share a question or discuss a trade-off you ran into
+                            this week.
                           </p>
                           <Link
                             href="/learn/discussions"
@@ -950,12 +1072,16 @@ function CourseWorkspace() {
                 <div className="space-y-2.5">
                   {allSessions
                     .filter((s) => {
-                      if (scheduleFilter === "upcoming") return s.status === "scheduled" || s.status === "live";
-                      if (scheduleFilter === "recorded") return s.recordings && s.recordings.length > 0;
+                      if (scheduleFilter === "upcoming")
+                        return s.status === "scheduled" || s.status === "live";
+                      if (scheduleFilter === "recorded")
+                        return s.recordings && s.recordings.length > 0;
                       return true;
                     })
                     .map((s) => {
-                      const sessionWeek = weeks.find((w) => w.id === s.curriculumWeekId);
+                      const sessionWeek = weeks.find(
+                        (w) => w.id === s.curriculumWeekId,
+                      );
                       const hasRec = s.recordings && s.recordings.length > 0;
 
                       return (
@@ -1007,14 +1133,16 @@ function CourseWorkspace() {
                               </span>
                             </div>
                             <p className="mt-1 text-xs text-[#85847b]">
-                              {formatDate(s.startsAt, "EEEE, d MMMM")} · {formatDate(s.startsAt, "HH:mm")}–{formatDate(s.endsAt, "HH:mm")} Local
+                              {formatDate(s.startsAt, "EEEE, d MMMM")} ·{" "}
+                              {formatDate(s.startsAt, "HH:mm")}–
+                              {formatDate(s.endsAt, "HH:mm")} Local
                             </p>
                           </div>
                           <button
                             onClick={() => {
                               if (hasRec) {
                                 setSelectedRecording(s.recordings[0]);
-                              } else if (s.status === "live") {
+                              } else if (canJoin(s)) {
                                 join.mutate(s.id);
                               } else {
                                 setSelectedSessionId(s.id);
@@ -1033,7 +1161,9 @@ function CourseWorkspace() {
                             ) : (
                               <>
                                 <Video className="h-3.5 w-3.5" />
-                                {s.status === "live" ? "Join Live Classroom" : "Session details"}
+                                {canJoin(s)
+                                  ? "Join Live Classroom"
+                                  : "Session details"}
                               </>
                             )}
                           </button>
@@ -1067,7 +1197,8 @@ function CourseWorkspace() {
                     Recordings
                   </h1>
                   <p className="mt-1 text-xs sm:text-sm text-[#77776f] dark:text-[#aaa99f]">
-                    Revisit a session, continue learning, and open the notes that go with it.
+                    Revisit a session, continue learning, and open the notes
+                    that go with it.
                   </p>
                 </div>
 
@@ -1077,7 +1208,9 @@ function CourseWorkspace() {
                       s.recordings.some((r) => r.id === rec.id),
                     );
                     const parentWeek = parentSession
-                      ? weeks.find((w) => w.id === parentSession.curriculumWeekId)
+                      ? weeks.find(
+                          (w) => w.id === parentSession.curriculumWeekId,
+                        )
                       : null;
 
                     return (
@@ -1092,7 +1225,10 @@ function CourseWorkspace() {
                           <span className="absolute inset-0 bg-[radial-gradient(ellipse_at_70%_0%,rgba(195,154,59,.22),transparent_45%),linear-gradient(135deg,#283039,#11161d_68%)]"></span>
                           <span className="relative text-center">
                             <span className="block text-[10px] font-bold uppercase tracking-widest text-[#d4b35b]">
-                              {parentWeek ? `WEEK ${pad(parentWeek.position)} · ` : ""}RECORDING
+                              {parentWeek
+                                ? `WEEK ${pad(parentWeek.position)} · `
+                                : ""}
+                              RECORDING
                             </span>
                             <b className="mt-1 block text-xs sm:text-sm font-bold text-white group-hover:text-action-highlight transition">
                               {rec.title}
@@ -1116,7 +1252,8 @@ function CourseWorkspace() {
 
                   {!recordings.length && (
                     <div className="rounded-xl border border-dashed border-[#e8e5de] p-8 text-center text-xs text-[#85847b] sm:col-span-2 xl:col-span-3 dark:border-[#34362f]">
-                      Recordings will appear after your instructor publishes them.
+                      Recordings will appear after your instructor publishes
+                      them.
                     </div>
                   )}
                 </div>
@@ -1125,7 +1262,10 @@ function CourseWorkspace() {
 
             {/* Session Details / Join Modal (preview joinModal) */}
             {selectedSession && (
-              <Dialog open={!!selectedSession} onOpenChange={() => setSelectedSessionId(null)}>
+              <Dialog
+                open={!!selectedSession}
+                onOpenChange={() => setSelectedSessionId(null)}
+              >
                 <DialogContent className="max-w-[420px] rounded-2xl border border-[#e8e5de] bg-[#fffefa] p-5 shadow-2xl dark:border-[#34362f] dark:bg-[#1a1d18]">
                   <div className="flex items-start justify-between">
                     <span className="grid h-10 w-10 place-items-center rounded-xl bg-[#e8ece7] text-[#58735d] dark:bg-[#202920] dark:text-[#7ba181]">
@@ -1140,19 +1280,23 @@ function CourseWorkspace() {
                     </button>
                   </div>
                   <p className="mt-4 text-xs font-bold uppercase tracking-[.13em] text-[#6a816b] dark:text-[#7ba181]">
-                    {selectedSession.status === "live" ? "LIVE CLASS · ROOM OPEN" : "UPCOMING LIVE CLASS"}
+                    {canJoin(selectedSession)
+                      ? "LIVE CLASS · ROOM OPEN"
+                      : "UPCOMING LIVE CLASS"}
                   </p>
                   <DialogTitle className="font-display mt-1 text-base font-extrabold sm:text-lg">
                     {selectedSession.title}
                   </DialogTitle>
                   <p className="mt-1.5 text-xs text-[#77776f] dark:text-[#aaa99f]">
-                    {formatDate(selectedSession.startsAt, "EEEE, d MMMM")} · {formatDate(selectedSession.startsAt, "HH:mm")}–{formatDate(selectedSession.endsAt, "HH:mm")} Local
+                    {formatDate(selectedSession.startsAt, "EEEE, d MMMM")} ·{" "}
+                    {formatDate(selectedSession.startsAt, "HH:mm")}–
+                    {formatDate(selectedSession.endsAt, "HH:mm")} Local
                   </p>
                   <div className="mt-4 rounded-xl border border-[#e8e5de] bg-[#f8f7f4] p-3.5 text-xs text-[#696a62] dark:border-[#34362f] dark:bg-[#20231f] dark:text-[#aaa99f]">
                     <div className="flex items-start gap-2.5">
                       <Lock className="mt-0.5 h-4 w-4 shrink-0 text-[#80672d]" />
                       <p>
-                        {selectedSession.status === "live"
+                        {canJoin(selectedSession)
                           ? "Your secure classroom link is ready. Joining records your attendance."
                           : "The secure classroom link becomes available when the room opens, 15 minutes before class. Attendance is recorded when you join."}
                       </p>
@@ -1165,7 +1309,7 @@ function CourseWorkspace() {
                     >
                       Got it
                     </button>
-                    {selectedSession.status === "live" && (
+                    {canJoin(selectedSession) && (
                       <button
                         onClick={() => {
                           join.mutate(selectedSession.id);
@@ -1184,7 +1328,10 @@ function CourseWorkspace() {
 
             {/* Video Player Modal (preview playerModal) */}
             {selectedRecording && (
-              <Dialog open={!!selectedRecording} onOpenChange={() => setSelectedRecording(null)}>
+              <Dialog
+                open={!!selectedRecording}
+                onOpenChange={() => setSelectedRecording(null)}
+              >
                 <DialogContent className="max-w-[880px] overflow-hidden rounded-2xl border border-white/10 bg-[#151914] p-0 text-white shadow-2xl">
                   <div className="flex items-center justify-between border-b border-white/10 px-5 py-3.5">
                     <div>
@@ -1195,41 +1342,16 @@ function CourseWorkspace() {
                         {selectedRecording.title}
                       </DialogTitle>
                     </div>
-                    <button
-                      onClick={() => setSelectedRecording(null)}
-                      className="rounded-lg p-1.5 text-white/70 hover:bg-white/10"
-                      aria-label="Close"
-                    >
-                      <X className="h-4 w-4" />
-                    </button>
                   </div>
-                  <div className="relative flex aspect-video items-center justify-center bg-[#111511]">
-                    {selectedRecording.url.endsWith(".mp4") || selectedRecording.url.endsWith(".webm") ? (
-                      <video controls autoPlay src={selectedRecording.url} className="h-full w-full object-contain" />
-                    ) : (
-                      <div className="relative flex h-full w-full flex-col items-center justify-center p-6 text-center">
-                        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_70%_20%,rgba(195,154,59,.2),transparent_40%),linear-gradient(135deg,#283039,#11161d_68%)]"></div>
-                        <div className="relative rounded-xl border border-white/10 bg-[#1b222b]/85 p-6 sm:p-8">
-                          <span className="text-[10px] font-bold uppercase tracking-widest text-[#d4b35b]">
-                            Lecture Playback
-                          </span>
-                          <p className="mt-2 text-base font-extrabold text-white sm:text-2xl">
-                            {selectedRecording.title}
-                          </p>
-                          <a
-                            href={selectedRecording.url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="mt-5 inline-flex items-center gap-2 rounded-xl bg-[#c39a3b] px-5 py-2.5 text-xs font-bold text-[#20231f] hover:bg-[#d0a94e] transition"
-                          >
-                            <Play className="h-4 w-4 fill-current" /> Open in media player ↗
-                          </a>
-                        </div>
-                      </div>
-                    )}
-                  </div>
+                  <RecordingPlayer
+                    key={selectedRecording.id}
+                    url={selectedRecording.url}
+                    title={selectedRecording.title}
+                  />
                   <div className="flex items-center justify-between border-t border-white/10 px-5 py-3">
-                    <p className="text-xs text-white/60">Recording replay · Kybern Academy</p>
+                    <p className="text-xs text-white/60">
+                      Recording replay · Kybern Academy
+                    </p>
                     <a
                       href={selectedRecording.url}
                       target="_blank"
@@ -1245,7 +1367,10 @@ function CourseWorkspace() {
 
             {/* Join Error Banner if any */}
             {join.isError && (
-              <p role="alert" className="mt-4 text-xs font-semibold text-status-danger">
+              <p
+                role="alert"
+                className="mt-4 text-xs font-semibold text-status-danger"
+              >
                 Unable to join the session. Please try again.
               </p>
             )}
@@ -1258,9 +1383,12 @@ function CourseWorkspace() {
 
 export default function Page() {
   return (
-    <Suspense fallback={<div className="p-8 text-xs text-[#85847b]">Loading course…</div>}>
+    <Suspense
+      fallback={
+        <div className="p-8 text-xs text-[#85847b]">Loading course…</div>
+      }
+    >
       <CourseWorkspace />
     </Suspense>
   );
 }
-

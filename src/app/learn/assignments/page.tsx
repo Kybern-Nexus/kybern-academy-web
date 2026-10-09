@@ -313,7 +313,11 @@ export default function LearnerAssignmentsPage() {
               <p className="mt-1 text-xs leading-relaxed text-text-muted">
                 Submit your work for instructor review.
               </p>
-              {isSuccessModal ? (
+              {selectedSubmission?.status === "passed" ? (
+                <p className="mt-4 text-sm text-text-sage">
+                  This assignment has passed. Further revisions are closed.
+                </p>
+              ) : isSuccessModal ? (
                 <div
                   className="mt-4 rounded-lg bg-surface-sage p-4"
                   role="status"

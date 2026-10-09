@@ -151,6 +151,22 @@ describe("LearnerDiscussionsPage", () => {
     ).toBeInTheDocument();
     expect(screen.getByText("OPEN")).toBeInTheDocument();
     expect(screen.getByText("RESOLVED")).toBeInTheDocument();
+    await waitFor(() =>
+      expect(
+        screen.getByText("Resolved together").parentElement,
+      ).toHaveTextContent("1"),
+    );
+    fireEvent.change(screen.getByDisplayValue("All Statuses"), {
+      target: { value: "resolved" },
+    });
+    await waitFor(() =>
+      expect(
+        screen.queryByText("How to handle Raft network partitions?"),
+      ).not.toBeInTheDocument(),
+    );
+    expect(
+      await screen.findByText("Goroutine leak in connection pooling"),
+    ).toBeInTheDocument();
   });
 
   it("opens new topic modal and submits new discussion thread", async () => {

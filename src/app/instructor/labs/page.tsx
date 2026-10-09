@@ -121,6 +121,10 @@ export default function InstructorLabsPage() {
         throw new Error("Choose a closing time after the opening time.");
       const body: components["schemas"]["LabDraftRequest"] = {
         ...form,
+        title: form.title.trim(),
+        scenario: form.scenario.trim(),
+        brokenArtifact: form.brokenArtifact.trim(),
+        officialSolution: form.officialSolution.trim(),
         opensAt: opens.toISOString(),
         closesAt: closes.toISOString(),
       };
@@ -359,7 +363,9 @@ export default function InstructorLabsPage() {
                   onClick={() => setActiveId(lab.id)}
                 >
                   <span className="flex items-center gap-2">
-                    <b className="truncate text-sm font-semibold">{lab.title}</b>
+                    <b className="truncate text-sm font-semibold">
+                      {lab.title}
+                    </b>
                     <span
                       className={`rounded-md px-2 py-0.5 text-xs font-bold capitalize ${publicLab ? "bg-surface-sage text-text-sage" : lab.phase === "scheduled" ? "bg-surface-gold text-text-accent" : "bg-surface-soft text-text-secondary"}`}
                     >
@@ -482,9 +488,7 @@ export default function InstructorLabsPage() {
                   </pre>
                 </div>
               </div>
-              <h3 className="mt-5 text-base font-bold">
-                Learner submissions
-              </h3>
+              <h3 className="mt-5 text-base font-bold">Learner submissions</h3>
               <InstructorRequestState
                 error={roster?.error}
                 loading={roster?.isPending}
@@ -580,7 +584,10 @@ export default function InstructorLabsPage() {
                   ],
                 ] as const
               ).map(([key, label, max]) => (
-                <label key={key} className="block text-xs font-semibold text-text-secondary">
+                <label
+                  key={key}
+                  className="block text-xs font-semibold text-text-secondary"
+                >
                   {label}
                   {key === "title" ? (
                     <input
@@ -608,7 +615,10 @@ export default function InstructorLabsPage() {
               ))}
               <div className="grid gap-3 sm:grid-cols-2">
                 {(["opensAt", "closesAt"] as const).map((key) => (
-                  <label key={key} className="text-xs font-semibold text-text-secondary">
+                  <label
+                    key={key}
+                    className="text-xs font-semibold text-text-secondary"
+                  >
                     {key === "opensAt" ? "Opens" : "Closes"}
                     <input
                       type="datetime-local"

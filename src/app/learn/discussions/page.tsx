@@ -101,26 +101,48 @@ export default function LearnerDiscussionsPage() {
       courseId,
       { category: categoryFilter, status: statusFilter },
     ],
-    queryFn: () =>
-      listDiscussionThreads(courseId!, {
-        category: categoryFilter === "all" ? undefined : categoryFilter,
-        status: statusFilter === "all" ? undefined : statusFilter,
-      }),
+    queryFn: async () => {
+      const data: DiscussionThread[] = [];
+      let total = 0;
+      do {
+        const page = await listDiscussionThreads(courseId!, {
+          category: categoryFilter === "all" ? undefined : categoryFilter,
+          limit: 100,
+          offset: data.length,
+        });
+        total = page.meta.total;
+        data.push(...page.data);
+        if (!page.data.length) break;
+      } while (data.length < total);
+      return { data };
+    },
     enabled: Boolean(courseId),
   });
 
-  const threads: DiscussionThread[] = (threadsData?.data || []).filter((t) =>
-    `${t.title} ${t.content}`.toLowerCase().includes(search.toLowerCase()),
+  const threads: DiscussionThread[] = (threadsData?.data || []).filter(
+    (t) =>
+      (statusFilter === "all" || t.status === statusFilter) &&
+      `${t.title} ${t.content}`.toLowerCase().includes(search.toLowerCase()),
   );
   const statistics = useQuery({
     queryKey: ["discussions", courseId, "statistics"],
     queryFn: async () => {
-      const [all, open, resolved] = await Promise.all([
-        listDiscussionThreads(courseId!, { limit: 1 }),
-        listDiscussionThreads(courseId!, { limit: 1, status: "open" }),
-        listDiscussionThreads(courseId!, { limit: 1, status: "resolved" }),
-      ]);
-      return [all.meta.total, open.meta.total, resolved.meta.total];
+      const data: DiscussionThread[] = [];
+      let total = 0;
+      do {
+        const page = await listDiscussionThreads(courseId!, {
+          limit: 100,
+          offset: data.length,
+        });
+        total = page.meta.total;
+        data.push(...page.data);
+        if (!page.data.length) break;
+      } while (data.length < total);
+      return [
+        total,
+        data.filter((t) => t.status === "open").length,
+        data.filter((t) => t.status === "resolved").length,
+      ];
     },
     enabled: !!courseId,
   });

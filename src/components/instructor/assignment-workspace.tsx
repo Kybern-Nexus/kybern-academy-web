@@ -449,8 +449,8 @@ function CourseWork({
                       </span>
                       <span>
                         <b className="block text-sm font-semibold">
-                          {r.submission.learner.firstName}{" "}
-                          {r.submission.learner.lastName}
+                          {`${r.submission.learner.firstName} ${r.submission.learner.lastName}`.trim() ||
+                            `Learner ${(r.submission.userId || r.submission.id).slice(0, 8)}`}
                         </b>
                         <small className="text-xs text-text-muted">
                           {selection.course?.name}
@@ -458,7 +458,9 @@ function CourseWork({
                       </span>
                     </span>
                     <span>
-                      <b className="block text-sm font-semibold">{r.assignment.title}</b>
+                      <b className="block text-sm font-semibold">
+                        {r.assignment.title}
+                      </b>
                       <small className="text-xs text-text-muted">
                         Revision {r.submission.revisionCount}
                       </small>
@@ -466,9 +468,7 @@ function CourseWork({
                     <span className="text-xs text-text-muted">
                       {date(r.submission.submittedAt)}
                     </span>
-                    <span className="text-xs">
-                      {date(r.assignment.dueAt)}
-                    </span>
+                    <span className="text-xs">{date(r.assignment.dueAt)}</span>
                     <span className="text-xs font-semibold capitalize lg:text-right">
                       {r.submission.status === "pending"
                         ? "To review"
@@ -490,7 +490,9 @@ function CourseWork({
                   className="grid gap-4 border-b border-border-default px-5 py-4 md:grid-cols-[minmax(180px,1.4fr)_80px_110px_minmax(120px,1fr)_100px] md:items-center"
                 >
                   <button className="text-left" onClick={() => setDetail(a)}>
-                    <b className="block text-sm font-bold text-text-primary">{a.title}</b>
+                    <b className="block text-sm font-bold text-text-primary">
+                      {a.title}
+                    </b>
                     <small className="mt-1 block text-xs text-text-muted">
                       {publishedWeeks?.find((w) => w.id === a.curriculumWeekId)
                         ?.title || "Published curriculum week"}{" "}
@@ -500,7 +502,9 @@ function CourseWork({
                   <span className="w-fit rounded-md bg-surface-gold px-2.5 py-1 text-xs font-semibold capitalize text-text-accent">
                     {a.status === "open" ? "Open now" : a.status}
                   </span>
-                  <span className="text-xs text-text-secondary font-medium">Due {date(a.dueAt)}</span>
+                  <span className="text-xs text-text-secondary font-medium">
+                    Due {date(a.dueAt)}
+                  </span>
                   <div className="text-xs">
                     {roster?.isError ? (
                       "Roster unavailable"
@@ -509,7 +513,9 @@ function CourseWork({
                     ) : roster ? (
                       <>
                         <div className="flex justify-between gap-2">
-                          <span className="font-semibold">{list.length} submissions</span>
+                          <span className="font-semibold">
+                            {list.length} submissions
+                          </span>
                           <span className="text-text-muted">
                             {graded} graded
                           </span>
@@ -599,7 +605,9 @@ function CourseWork({
         <DialogContent className="max-h-[90vh] max-w-[760px] overflow-y-auto bg-surface-card">
           {detail && (
             <>
-              <DialogTitle className="text-lg font-bold">{detail.title}</DialogTitle>
+              <DialogTitle className="text-lg font-bold">
+                {detail.title}
+              </DialogTitle>
               <DialogDescription className="text-xs sm:text-sm text-text-muted">
                 Learner work and submission settings.
               </DialogDescription>
@@ -1086,8 +1094,9 @@ function ReviewForm({
     <>
       <DialogTitle>{assignment.title}</DialogTitle>
       <DialogDescription>
-        Submission from {submission.learner.firstName}{" "}
-        {submission.learner.lastName}
+        Submission from{" "}
+        {`${submission.learner.firstName} ${submission.learner.lastName}`.trim() ||
+          `Learner ${(submission.userId || submission.id).slice(0, 8)}`}
       </DialogDescription>
       <div className="mt-5 grid gap-5 lg:grid-cols-[1.15fr_.85fr]">
         <section className="lg:border-r lg:border-border-default lg:pr-5">

@@ -89,7 +89,8 @@ export default function Page() {
                   {lab.winners.map((w) => (
                     <article key={w.id} className="py-3">
                       <h3 className="text-[9px] font-bold">
-                        {w.student.firstName} {w.student.lastName}
+                        {`${w.student.firstName} ${w.student.lastName}`.trim() ||
+                          "Selected community repair"}
                       </h3>
                       <p className="mt-1 whitespace-pre-wrap text-[8px] leading-4 text-text-secondary">
                         {w.citation}

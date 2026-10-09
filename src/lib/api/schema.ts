@@ -2960,10 +2960,119 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/academy/instructors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List instructor identities and Academy access
+         * @description Requires academy.instructor.administer. Private Identity email is exposed only in this administrator projection.
+         */
+        get: operations["listAdminInstructors"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/academy/instructors/{userID}/assignments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userID: components["schemas"]["UUID"];
+            };
+            cookie?: never;
+        };
+        /**
+         * List current and historical instructor assignments
+         * @description Requires academy.instructor.administer. Private Identity email is exposed only in this administrator projection.
+         */
+        get: operations["listAdminInstructorAssignments"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/academy/instructors/{userID}/changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userID: components["schemas"]["UUID"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Change instructor staffing or revoke Academy instructor access
+         * @description Requires academy.instructor.administer; staffing additionally requires academy.course.administer. Lead removal requires replacement. Access revocation requires all non-archived leads to be replaced, revokes assistant assignments atomically, and retains archived lead history and unrelated roles. Self-revocation and targets with independent administrative teaching authority are rejected. Every change records actor and reason in the transactional outbox.
+         */
+        post: operations["changeAdminInstructor"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        AdminInstructor: {
+            userId: components["schemas"]["UUID"];
+            /** Format: email */
+            email: string;
+            /** @enum {string} */
+            status: "pending" | "active" | "suspended" | "deactivated";
+            accessActive: boolean;
+            assignments: number;
+        };
+        AdminInstructorAssignment: {
+            id: components["schemas"]["UUID"];
+            courseId: components["schemas"]["UUID"];
+            courseName: string;
+            courseStatus: string;
+            /** @enum {string} */
+            role: "lead" | "assistant";
+            /** Format: date-time */
+            assignedAt: string;
+            /** Format: date-time */
+            revokedAt: string | null;
+        };
+        AdminInstructorChange: {
+            /** @enum {string} */
+            operation: "replace-lead" | "assign-assistant" | "remove-assignment" | "revoke-access";
+            reason: string;
+            courseId?: components["schemas"]["UUID"];
+            assignmentId?: components["schemas"]["UUID"];
+            replacementUserId?: components["schemas"]["UUID"];
+        };
+        AdminInstructorListSuccess: {
+            data: components["schemas"]["AdminInstructor"][];
+            meta: {
+                total: number;
+                limit: number;
+                offset: number;
+            };
+        };
+        AdminInstructorAssignmentListSuccess: {
+            data: components["schemas"]["AdminInstructorAssignment"][];
+            meta: {
+                total: number;
+                limit: number;
+                offset: number;
+            };
+        };
         /** Format: uuid */
         UUID: string;
         PageMeta: {
@@ -11118,6 +11227,97 @@ export interface operations {
             415: components["responses"]["UnsupportedMediaType"];
             429: components["responses"]["RateLimitExceeded"];
             503: components["responses"]["WorkforceUnavailable"];
+        };
+    };
+    listAdminInstructors: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+                search?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Bounded instructor records. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminInstructorListSuccess"];
+                };
+            };
+            400: components["responses"]["InvalidRequest"];
+            401: components["responses"]["AuthenticationRequired"];
+            403: components["responses"]["BrowserMutationDenied"];
+            503: components["responses"]["AcademyUnavailable"];
+        };
+    };
+    listAdminInstructorAssignments: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path: {
+                userID: components["schemas"]["UUID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Bounded instructor records. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminInstructorAssignmentListSuccess"];
+                };
+            };
+            400: components["responses"]["InvalidRequest"];
+            401: components["responses"]["AuthenticationRequired"];
+            403: components["responses"]["BrowserMutationDenied"];
+            503: components["responses"]["AcademyUnavailable"];
+        };
+    };
+    changeAdminInstructor: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Session-bound 256-bit base64url synchronizer token. */
+                "X-CSRF-Token": components["parameters"]["CSRFToken"];
+            };
+            path: {
+                userID: components["schemas"]["UUID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdminInstructorChange"];
+            };
+        };
+        responses: {
+            /** @description Change applied. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["InvalidRequest"];
+            401: components["responses"]["AuthenticationRequired"];
+            403: components["responses"]["BrowserMutationDenied"];
+            404: components["responses"]["AcademyNotFound"];
+            409: components["responses"]["AcademyConflict"];
+            415: components["responses"]["UnsupportedMediaType"];
+            503: components["responses"]["AcademyUnavailable"];
         };
     };
 }

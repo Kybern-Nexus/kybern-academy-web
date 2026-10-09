@@ -72,6 +72,35 @@ beforeEach(() => {
   });
 });
 describe("Instructor Labs", () => {
+  it("normalizes pasted text before creating a lab without removing internal formatting", async () => {
+    const create = vi.spyOn(api, "createLab").mockResolvedValue({ data: lab });
+    mount();
+    await screen.findByRole("button", { name: "Manage ↗" });
+    fireEvent.click(screen.getByRole("button", { name: "Create a lab" }));
+    for (const [label, value] of [
+      ["Lab title", " Recovery QA "],
+      ["Scenario", " Diagnose selector \n"],
+      ["Broken artifact", "spec:\n  selector: api\n"],
+      ["Official solution · private until close", " Change selector \n"],
+      ["Opens", "2026-10-05T09:00"],
+      ["Closes", "2026-10-05T10:00"],
+    ])
+      fireEvent.change(screen.getByLabelText(label), { target: { value } });
+    fireEvent.click(screen.getByRole("button", { name: "Save lab draft" }));
+    await waitFor(() =>
+      expect(create).toHaveBeenCalledWith(
+        "course",
+        expect.objectContaining({
+          title: "Recovery QA",
+          scenario: "Diagnose selector",
+          brokenArtifact: "spec:\n  selector: api",
+          officialSolution: "Change selector",
+        }),
+      ),
+    );
+    await screen.findByText("Lab draft saved.");
+  });
+
   it("shows permission denial without substituting an empty catalogue or fabricated metrics", async () => {
     vi.spyOn(api, "listCourseLabs").mockRejectedValue(
       new KybernApiError({ status: 403, code: "FORBIDDEN", message: "Denied" }),
