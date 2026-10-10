@@ -1,27 +1,23 @@
 "use client";
-
-import * as React from "react";
+import Link from "next/link";
 import { ErrorState } from "@/components/feedback/error-state";
-
-export default function ErrorBoundary({
-  error,
-  reset,
+export default function PageError({
+  retry,
 }: {
   error: Error & { digest?: string };
-  reset: () => void;
+  retry: () => void;
 }) {
-  React.useEffect(() => {
-    // Log sanitized error without leaking sensitive credentials
-    console.error("Application error boundary triggered:", error.message);
-  }, [error]);
-
   return (
-    <div className="mx-auto flex min-h-[50vh] max-w-xl items-center justify-center px-4 py-12">
+    <div className="mx-auto max-w-2xl px-4 py-12">
       <ErrorState
-        title="We encountered an issue loading this page"
-        message="An unexpected error occurred. Your form inputs and drafts remain protected."
-        requestId={error.digest}
-        onRetry={reset}
+        title="This page couldn’t load"
+        message="Try opening it again. Your saved work has not been removed."
+        onRetry={retry}
+        action={
+          <Link href="/" className="academy-outline">
+            Back to Academy
+          </Link>
+        }
       />
     </div>
   );

@@ -29,6 +29,7 @@ beforeEach(() => {
     sessionId: null,
     isLoading: false,
     isAuthenticated: false,
+    sessionError: null,
     mustChangePassword: false,
     changeFirstLoginPassword: vi.fn(),
     login: vi.fn(),

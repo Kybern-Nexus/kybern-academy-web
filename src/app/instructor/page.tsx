@@ -12,7 +12,7 @@ import {
   listCourseLabs,
   getTeachingCourseReport,
 } from "@/lib/api/academy";
-import { ErrorState } from "@/components/feedback/error-state";
+import { QueryState } from "@/components/academy/workspace";
 import { Video } from "lucide-react";
 
 export default function InstructorOverviewPage() {
@@ -96,7 +96,7 @@ export default function InstructorOverviewPage() {
   const report = useQuery({
     queryKey: ["teaching", effectiveCourseId, "report"],
     queryFn: () => getTeachingCourseReport(effectiveCourseId),
-    enabled: !!effectiveCourseId,
+    enabled: !!effectiveCourseId && isAuthenticated,
     retry: false,
   });
   const metrics = report.data?.data.metrics;
@@ -176,17 +176,30 @@ export default function InstructorOverviewPage() {
           ))}
         </select>
       </div>
-      {(cohortsError || coursesError || sessionsError || labsError) && (
-        <ErrorState
-          title="Teaching access required"
-          message="The API denied this course request. Ask an administrator to confirm your teaching permissions and active assignment for the selected course."
-          onRetry={() => {
+      {(cohortsError ||
+        coursesError ||
+        sessionsError ||
+        labsError ||
+        report.error) && (
+        <QueryState
+          pending={false}
+          error={
+            cohortsError ||
+            coursesError ||
+            sessionsError ||
+            labsError ||
+            report.error
+          }
+          retry={() => {
             void refetchCohorts();
             void refetchCourses();
             void refetchSessions();
             void refetchLabs();
+            void report.refetch();
           }}
-        />
+        >
+          {null}
+        </QueryState>
       )}
       <section className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         {[
@@ -236,7 +249,10 @@ export default function InstructorOverviewPage() {
                   Classes are instructor-led and scheduled with your cohorts.
                 </p>
               </div>
-              <Link className="academy-link text-xs sm:text-sm font-medium" href="/instructor/sessions">
+              <Link
+                className="academy-link text-xs sm:text-sm font-medium"
+                href="/instructor/sessions"
+              >
                 Full schedule →
               </Link>
             </div>
@@ -249,7 +265,9 @@ export default function InstructorOverviewPage() {
                   <Video className="h-4 w-4" />
                 </span>
                 <div className="min-w-0 flex-1">
-                  <h3 className="text-sm font-bold text-text-primary">{session.title}</h3>
+                  <h3 className="text-sm font-bold text-text-primary">
+                    {session.title}
+                  </h3>
                   <p className="mt-0.5 text-xs text-text-muted">
                     {activeCourse?.name}
                   </p>
@@ -286,7 +304,10 @@ export default function InstructorOverviewPage() {
               </p>
             </div>
             <div className="p-5">
-              <Link className="academy-link text-xs sm:text-sm font-medium" href="/instructor/grading">
+              <Link
+                className="academy-link text-xs sm:text-sm font-medium"
+                href="/instructor/grading"
+              >
                 Open full grading queue →
               </Link>
             </div>

@@ -147,7 +147,7 @@ function FirstLoginPasswordForm() {
             Set your permanent password
           </h2>
           <p className="mt-2 text-sm leading-6 text-text-secondary">
-            Your instructor account is active. Update the first password you
+            Your account is active. Update the temporary password you
             created before opening your workspace.
           </p>
         </div>
@@ -275,7 +275,7 @@ function FirstLoginPasswordForm() {
             className="h-4 w-4 shrink-0 text-status-success"
             aria-hidden="true"
           />
-          Your courses and instructor assignments will be waiting after sign-in.
+          Your courses and workspace will be waiting after sign-in.
         </div>
         <div className="mt-4 text-center text-xs text-text-muted">
           <button

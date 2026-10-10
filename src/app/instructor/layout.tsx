@@ -1,4 +1,7 @@
 "use client";
+import { useMobileNavigation } from "@/hooks/use-mobile-navigation";
+import { SessionRecovery } from "@/components/feedback/session-recovery";
+import { useRef } from "react";
 import { AccountName } from "@/components/account/account-name";
 import { useEffect, useState, Suspense } from "react";
 import Link from "next/link";
@@ -21,9 +24,19 @@ export default function Layout({ children }: { children: React.ReactNode }) {
     router = useRouter(),
     path = usePathname();
   const [open, setOpen] = useState(false);
+  const sidebarRef = useRef<HTMLElement>(null);
+  const backgroundRef = useRef<HTMLDivElement>(null);
+  useMobileNavigation(
+    open,
+    () => setOpen(false),
+    sidebarRef,
+    backgroundRef,
+    1023,
+    `${path}:${auth.isAuthenticated}`,
+  );
   const [error, setError] = useState(false);
   useEffect(() => {
-    if (!auth.isLoading && !auth.isAuthenticated) {
+    if (!auth.isLoading && !auth.sessionError && !auth.isAuthenticated) {
       router.replace(`/login?redirect=${encodeURIComponent(path)}`);
     } else if (
       !auth.isLoading &&
@@ -36,12 +49,14 @@ export default function Layout({ children }: { children: React.ReactNode }) {
     }
   }, [
     auth.isLoading,
+    auth.sessionError,
     auth.isAuthenticated,
     auth.mustChangePassword,
     router,
     path,
   ]);
   if (auth.isLoading) return <p className="p-8">Loading workspace…</p>;
+  if (auth.sessionError && !auth.isAuthenticated) return <SessionRecovery />;
   if (!auth.isAuthenticated) return null;
   if (auth.mustChangePassword) return null;
   return (
@@ -54,6 +69,10 @@ export default function Layout({ children }: { children: React.ReactNode }) {
         />
       )}
       <aside
+        ref={sidebarRef}
+        id="instructor-navigation"
+        aria-label="Instructor navigation"
+        tabIndex={-1}
         className={`fixed inset-y-0 left-0 z-40 flex w-[260px] flex-col border-r border-border-default bg-surface-paper ${open ? "translate-x-0" : "-translate-x-full"} lg:translate-x-0`}
       >
         <div className="flex h-[72px] items-center gap-3 border-b border-border-default px-5">
@@ -164,12 +183,13 @@ export default function Layout({ children }: { children: React.ReactNode }) {
           )}
         </div>
       </aside>
-      <div className="lg:pl-[260px]">
+      <div ref={backgroundRef} className="lg:pl-[260px]">
         <header className="sticky top-0 z-20 flex h-16 items-center justify-between border-b border-border-default bg-surface-paper/95 px-4 backdrop-blur sm:px-7">
           <div className="flex items-center gap-3">
             <button
               aria-label="Open navigation"
               aria-expanded={open}
+              aria-controls="instructor-navigation"
               onClick={() => setOpen(true)}
               className="lg:hidden"
             >
