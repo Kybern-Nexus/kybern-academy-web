@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { useSearchParams, useRouter } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import {
@@ -20,15 +20,12 @@ import {
   MailCheck,
   MailX,
   LockKeyhole,
-  CircleAlert,
-  TimerOff,
   RefreshCw,
   ArrowRight,
 } from "lucide-react";
 
 function PaymentContent() {
   const searchParams = useSearchParams();
-  const router = useRouter();
 
   const urlAppId = searchParams.get("applicationId");
   const urlCourseId = searchParams.get("courseId");
@@ -67,59 +64,62 @@ function PaymentContent() {
   const applicationId = urlAppId || storedAppId;
   const courseId = urlCourseId || storedCourseId;
 
+  const [checkoutLinkError, setCheckoutLinkError] = React.useState("");
   const [isRedirecting, setIsRedirecting] = React.useState<boolean>(false);
-  const [reconciling, setReconciling] = React.useState<boolean>(
-    Boolean(isReturningFromProvider),
-  );
-  const [outcomeTab, setOutcomeTab] = React.useState<
-    "processing" | "success" | "failed" | "expired"
-  >(isReturningFromProvider ? "processing" : "processing");
+  const [pollingEnded, setPollingEnded] = React.useState(false);
+  React.useEffect(() => {
+    const timer = window.setTimeout(() => setPollingEnded(true), 120000);
+    return () => window.clearTimeout(timer);
+  }, [applicationId, courseId]);
   const [timeRemaining, setTimeRemaining] = React.useState<string>("—");
   const [isExpiredTimer, setIsExpiredTimer] = React.useState<boolean>(false);
 
-  // Authoritative server-priced checkout
-  const {
-    data: checkoutData,
-    isLoading: isCheckoutLoading,
-    refetch: refetchCheckout,
-  } = useQuery({
-    queryKey: ["checkout", applicationId],
-    queryFn: () => initializeEnrollmentCheckout(applicationId!),
-    enabled: Boolean(applicationId),
-    retry: (count, err) => {
-      if (isAuthError(err)) {
-        router.push("/apply");
-        return false;
-      }
-      return count < 2;
-    },
-  });
-
-  const checkout = checkoutData?.data ?? null;
-
-  // Application progress & enrollment reconciliation
-  const { data: progressData, refetch: refetchProgress } = useQuery({
+  const progressQuery = useQuery({
     queryKey: ["application-progress", courseId],
     queryFn: () => getApplicationProgress(courseId!),
-    enabled: Boolean(courseId),
+    enabled: Boolean(courseId && applicationId),
+    retry: false,
     refetchInterval: (query) => {
-      const prog = query.state.data?.data;
-      const isConfirmed =
-        prog?.enrollment?.status === "active" ||
-        prog?.enrollment?.status === "pending" ||
-        prog?.reservation?.status === "confirmed";
-      return isConfirmed || !reconciling ? false : 3000;
+      const next = query.state.data?.data.nextAction;
+      return !pollingEnded &&
+        !query.state.error &&
+        (isReturningFromProvider || next === "access_provisioning") &&
+        next !== "enrolled" &&
+        next !== "withdrawn"
+        ? 3000
+        : false;
     },
   });
-
-  const progress = progressData?.data ?? null;
+  const progress = progressQuery.data?.data ?? null;
+  const refetchProgress = progressQuery.refetch;
+  const matches = progress?.application.id === applicationId;
+  const canPay =
+    matches &&
+    progress?.nextAction === "payment_required" &&
+    progress?.reservation?.status === "held";
+  const checkoutQuery = useQuery({
+    queryKey: ["checkout", applicationId],
+    queryFn: () => initializeEnrollmentCheckout(applicationId!),
+    enabled: Boolean(
+      applicationId &&
+      canPay &&
+      !isReturningFromProvider &&
+      !progressQuery.isError &&
+      !isExpiredTimer,
+    ),
+    retry: false,
+    refetchOnWindowFocus: false,
+  });
+  const checkout = checkoutQuery.data?.data ?? null;
+  const refetchCheckout = checkoutQuery.refetch;
+  const isCheckoutLoading = checkoutQuery.isLoading;
 
   // Renew reservation mutation
   const renewMutation = useMutation({
     mutationFn: (appId: string) => renewApplicationReservation(appId),
     onSuccess: () => {
       setIsExpiredTimer(false);
-      void refetchCheckout();
+
       if (courseId) {
         void refetchProgress();
       }
@@ -161,18 +161,27 @@ function PaymentContent() {
           sessionStorage.setItem("kybern_application_id", applicationId);
         if (courseId) sessionStorage.setItem("kybern_course_id", courseId);
       }
-      setIsRedirecting(true);
-      window.location.href = checkout.authorizationUrl;
+      try {
+        const target = new URL(checkout.authorizationUrl);
+        if (target.protocol !== "https:") throw new Error();
+        setIsRedirecting(true);
+        window.location.assign(target.href);
+      } catch {
+        setIsRedirecting(false);
+        setCheckoutLinkError(
+          "The secure checkout link is unavailable. Please retry checkout.",
+        );
+      }
     }
   };
 
   const isEnrolled =
-    progress?.enrollment?.status === "active" ||
-    progress?.enrollment?.status === "pending" ||
-    progress?.reservation?.status === "confirmed";
+    matches &&
+    progress?.nextAction === "enrolled" &&
+    progress?.enrollment?.status === "active";
 
   // State 1: Missing application ID
-  if (!applicationId) {
+  if (!applicationId || !courseId) {
     return (
       <div className="mx-auto max-w-xl px-4 py-16 text-center">
         <div className="panel rounded-2xl border border-border-default bg-surface-raised p-8">
@@ -185,7 +194,7 @@ function PaymentContent() {
           </p>
           <div className="mt-6">
             <Link href="/academy">
-              <button className="rounded-lg bg-[#c39a3b] px-5 py-2.5 text-xs font-bold text-[#20231f] hover:bg-[#d0a94e]">
+              <button className="rounded-lg bg-action-primary px-5 py-2.5 text-xs font-bold text-action-primary-foreground hover:bg-action-primary-hover">
                 Browse Cohort Tracks
               </button>
             </Link>
@@ -195,17 +204,55 @@ function PaymentContent() {
     );
   }
 
-  // State 2: Loading
-  if (isCheckoutLoading) {
-    return (
-      <div className="flex flex-col items-center justify-center min-h-[50vh] space-y-4">
-        <Loader2 className="h-8 w-8 animate-spin text-[#c39a3b]" />
-        <p className="text-xs font-medium text-text-secondary">
-          Initializing secure checkout handoff...
-        </p>
-      </div>
+  const panel = (title: string, copy: string, children: React.ReactNode) => (
+    <main className="mx-auto max-w-2xl px-4 py-12">
+      <section className="rounded-panel border border-border-default bg-surface-raised p-8">
+        <h1 className="text-2xl font-bold text-text-primary">{title}</h1>
+        <p className="mt-3 text-sm leading-6 text-text-secondary">{copy}</p>
+        <div className="mt-6 space-y-4">{children}</div>
+      </section>
+    </main>
+  );
+  const linkStyle =
+    "inline-flex min-h-11 items-center rounded-control border border-border-default px-4 text-sm font-semibold transition-colors hover:bg-surface-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring";
+  if (progressQuery.isPending || isCheckoutLoading)
+    return panel(
+      "Checking your application",
+      "Loading your reservation and payment details.",
+      <Loader2
+        className="h-6 w-6 animate-spin text-action-primary"
+        aria-label="Loading application"
+      />,
     );
-  }
+  if (progressQuery.isError)
+    return panel(
+      "We couldn’t check your application",
+      "If you have already paid, don’t make another payment while we check your status.",
+      <>
+        <p role="alert" className="text-sm text-status-danger">
+          {isAuthError(progressQuery.error)
+            ? "Your secure application session expired."
+            : "The status service is unavailable."}
+        </p>
+        {isAuthError(progressQuery.error) ? (
+          <Link className={linkStyle} href="/apply">
+            Request application access
+          </Link>
+        ) : (
+          <button className={linkStyle} onClick={() => void refetchProgress()}>
+            Check again
+          </button>
+        )}
+      </>,
+    );
+  if (!matches)
+    return panel(
+      "Resume your saved application",
+      "This payment link does not match your application. Reopen it before continuing.",
+      <Link className={linkStyle} href="/apply">
+        Resume application
+      </Link>,
+    );
 
   // State 3: Enrollment Complete / Activated (Screen 12)
   if (isEnrolled) {
@@ -216,7 +263,7 @@ function PaymentContent() {
             <p className="text-[10px] font-bold uppercase tracking-[.14em] text-emerald-700">
               Confirmation · Enrollment Active
             </p>
-            <h1 className="brand mt-1 text-[24px] font-bold tracking-[-.04em] text-[#20231f] dark:text-[#f1efe8] sm:text-[29px]">
+            <h1 className="brand mt-1 text-[24px] font-bold tracking-[-.04em] text-text-primary sm:text-[29px]">
               You’re officially enrolled
             </h1>
           </div>
@@ -233,18 +280,18 @@ function PaymentContent() {
           <p className="mt-5 text-[10px] font-bold uppercase tracking-[.14em] text-emerald-700">
             Payment confirmed · place secured
           </p>
-          <h2 className="brand mt-2 text-xl font-bold tracking-tight text-[#20231f] dark:text-[#f1efe8]">
+          <h2 className="brand mt-2 text-xl font-bold tracking-tight text-text-primary">
             Welcome to your cohort.
           </h2>
           <p className="muted mx-auto mt-3 max-w-md text-xs leading-5 text-text-secondary">
-            Your enrollment is active. We’ve sent one confirmation email with
-            your next steps and cohort schedule.
+            Your enrollment is active. Your confirmation email contains the next
+            steps. Email delivery may take a few minutes.
           </p>
 
           <div className="mx-auto mt-6 max-w-md rounded-xl border border-border-default bg-surface-subtle/50 p-4 text-left">
             <div className="flex items-center gap-3">
               <MailCheck
-                className="h-4 w-4 shrink-0 text-[#96762d]"
+                className="h-4 w-4 shrink-0 text-action-primary"
                 aria-hidden="true"
               />
               <div>
@@ -253,16 +300,22 @@ function PaymentContent() {
                 </p>
                 <p className="mt-1 text-[11px] text-text-secondary">
                   If you’re new, the email includes your password setup link.
-                  Existing learners can sign in immediately.
+                  Existing learners can sign in with their current password.
+                  <Link
+                    href="/password-setup"
+                    className="mt-2 block rounded-control font-semibold text-action-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+                  >
+                    Need a new setup link?
+                  </Link>
                 </p>
               </div>
             </div>
           </div>
 
           <div className="mt-6 flex flex-col sm:flex-row items-center justify-center gap-3">
-            <Link href="/learn">
-              <button className="flex h-11 items-center justify-center gap-2 rounded-lg bg-[#c39a3b] px-6 text-xs font-bold text-[#20231f] shadow-xs hover:bg-[#d0a94e] active:scale-[.98]">
-                <span>Go to learner workspace</span>
+            <Link href="/login?redirect=%2Flearn">
+              <button className="flex h-11 items-center justify-center gap-2 rounded-lg bg-action-primary px-6 text-xs font-bold text-action-primary-foreground shadow-xs hover:bg-action-primary-hover active:scale-[.98]">
+                <span>Sign in to learner workspace</span>
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </button>
             </Link>
@@ -277,151 +330,92 @@ function PaymentContent() {
     );
   }
 
-  // State 4: Returning from Paystack / Outcome States (Screen 11)
-  if (reconciling || isReturningFromProvider) {
-    return (
-      <div className="academy-admissions mx-auto max-w-4xl px-4 py-7 sm:px-7">
-        <div className="mb-6 flex items-center justify-between">
-          <div>
-            <p className="text-[10px] font-bold uppercase tracking-[.14em] text-[#9a792d]">
-              Payment · Return States
-            </p>
-            <h1 className="brand mt-1 text-[24px] font-bold tracking-tight text-[#20231f] dark:text-[#f1efe8]">
-              After checkout
-            </h1>
-          </div>
-          <span className="rounded-full border border-border-default bg-surface-raised px-3 py-1.5 text-[10px] font-semibold text-text-secondary">
-            Payment · Return states
-          </span>
-        </div>
-
-        <div className="grid gap-4 md:grid-cols-2">
-          {[
-            {
-              id: "processing" as const,
-              title: "Payment is being confirmed",
-              desc: "We’re checking the secure payment result. Keep this page open; don’t pay again while confirmation is pending.",
-              icon: Loader2,
-              iconColor: "text-blue-600 animate-spin",
-            },
-            {
-              id: "success" as const,
-              title: "Payment received · seat confirmed",
-              desc: "Your payment was verified. Your enrollment is being activated and your confirmation email is on its way.",
-              icon: CheckCircle2,
-              iconColor: "text-emerald-600",
-            },
-            {
-              id: "failed" as const,
-              title: "Payment did not complete",
-              desc: "No successful payment was confirmed. Your seat hold is still active while its timer runs. You can safely retry checkout.",
-              icon: CircleAlert,
-              iconColor: "text-amber-600",
-            },
-            {
-              id: "expired" as const,
-              title: "Reservation window ended",
-              desc: "The 30-minute hold expired before payment was confirmed. Your draft is still here; check current availability and request a new reservation.",
-              icon: TimerOff,
-              iconColor: "text-zinc-500",
-            },
-          ].map((item) => (
-            <button
-              key={item.id}
-              onClick={() => setOutcomeTab(item.id)}
-              className={`panel rounded-xl border p-4 text-left transition-all ${
-                outcomeTab === item.id
-                  ? "border-[#c39a3b] bg-[#f1ead7]/50 dark:bg-[#302b1d] dark:border-[#ab8a3e]"
-                  : "border-border-default bg-surface-raised hover:border-text-muted/40"
-              }`}
-            >
-              <span className="flex items-center gap-2 text-xs font-bold text-text-primary">
-                <item.icon className={`h-4 w-4 ${item.iconColor}`} />
-                {item.title}
-              </span>
-              <span className="mt-2 block text-[11px] leading-relaxed text-text-secondary">
-                {item.desc}
-              </span>
-            </button>
-          ))}
-        </div>
-
-        <div className="mt-6">
-          <section className="panel rounded-xl border border-border-default bg-surface-raised p-6 shadow-xs">
-            <div className="flex gap-3">
-              {outcomeTab === "processing" && (
-                <Loader2 className="mt-0.5 h-5 w-5 animate-spin text-[#9a792d]" />
-              )}
-              {outcomeTab === "success" && (
-                <CheckCircle2 className="mt-0.5 h-5 w-5 text-emerald-600" />
-              )}
-              {outcomeTab === "failed" && (
-                <CircleAlert className="mt-0.5 h-5 w-5 text-amber-600" />
-              )}
-              {outcomeTab === "expired" && (
-                <TimerOff className="mt-0.5 h-5 w-5 text-text-muted" />
-              )}
-
-              <div>
-                <h3 className="text-sm font-bold text-text-primary">
-                  {outcomeTab === "processing"
-                    ? "Checking with the payment provider"
-                    : outcomeTab === "success"
-                      ? "Payment verified"
-                      : outcomeTab === "failed"
-                        ? "Payment was not completed"
-                        : "Reservation expired"}
-                </h3>
-                <p className="muted mt-1 text-xs leading-relaxed text-text-secondary">
-                  {outcomeTab === "processing"
-                    ? "We have your return signal and are reconciling the authoritative payment result. This can take a moment."
-                    : outcomeTab === "success"
-                      ? "The seat reservation is confirmed. Enrollment activation follows, then one enrollment email is sent."
-                      : outcomeTab === "failed"
-                        ? "The Gateway has not confirmed a successful payment. Return to checkout and retry before the seat hold expires."
-                        : "The held seat is released. Your application remains saved. Confirm current course availability before creating a new hold."}
-                </p>
-
-                <div className="mt-5 flex gap-3">
-                  {outcomeTab === "success" ? (
-                    <button
-                      onClick={() => void refetchProgress()}
-                      className="rounded-lg bg-[#c39a3b] px-4 py-2 text-xs font-bold text-[#20231f] hover:bg-[#d0a94e]"
-                    >
-                      Continue
-                    </button>
-                  ) : outcomeTab === "expired" ? (
-                    <button
-                      onClick={() => renewMutation.mutate(applicationId)}
-                      disabled={renewMutation.isPending}
-                      className="rounded-lg bg-[#c39a3b] px-4 py-2 text-xs font-bold text-[#20231f] hover:bg-[#d0a94e]"
-                    >
-                      Check availability & renew hold
-                    </button>
-                  ) : outcomeTab === "failed" ? (
-                    <button
-                      onClick={() => setReconciling(false)}
-                      className="rounded-lg bg-[#c39a3b] px-4 py-2 text-xs font-bold text-[#20231f] hover:bg-[#d0a94e]"
-                    >
-                      Retry checkout
-                    </button>
-                  ) : (
-                    <button
-                      onClick={() => void refetchProgress()}
-                      className="flex items-center gap-1.5 rounded-lg border border-border-default px-4 py-2 text-xs font-semibold hover:bg-surface-subtle"
-                    >
-                      <RefreshCw className="h-3.5 w-3.5" />
-                      <span>Check again</span>
-                    </button>
-                  )}
-                </div>
-              </div>
-            </div>
-          </section>
-        </div>
-      </div>
+  if (
+    progress?.nextAction === "access_provisioning" ||
+    isReturningFromProvider
+  ) {
+    const confirmed = progress?.nextAction === "access_provisioning";
+    return panel(
+      confirmed
+        ? "Payment confirmed · preparing learner access"
+        : pollingEnded
+          ? "Confirmation is taking longer"
+          : "Checking your payment",
+      confirmed
+        ? "Your payment is confirmed. We’re activating your enrollment; you don’t need to pay again."
+        : "Returning from Paystack does not confirm payment. We’re waiting for the verified result. If you were charged, don’t pay again.",
+      <>
+        <p role="status" className="text-sm text-text-secondary">
+          {pollingEnded
+            ? "Automatic checks paused. Check again or return later."
+            : "This page updates when your learner access is ready."}
+        </p>
+        <button
+          className={linkStyle}
+          disabled={progressQuery.isFetching}
+          onClick={() => void refetchProgress()}
+        >
+          Check again
+        </button>
+        <Link className={linkStyle} href="/apply">
+          Return to your application
+        </Link>
+      </>,
     );
   }
+  if (progress?.nextAction === "renew_payment_window" || isExpiredTimer)
+    return panel(
+      "Reservation window ended",
+      "Your application is saved. Check availability to reserve another seat. If you were charged, wait for confirmation before starting another checkout.",
+      <>
+        {renewMutation.isError && (
+          <p role="alert" className="text-sm text-status-danger">
+            The reservation could not be renewed. Review current availability
+            from your application.
+          </p>
+        )}
+        <button
+          className={linkStyle}
+          disabled={renewMutation.isPending}
+          onClick={() => renewMutation.mutate(applicationId)}
+        >
+          {renewMutation.isPending
+            ? "Checking availability…"
+            : "Check availability and renew reservation"}
+        </button>
+      </>,
+    );
+  if (!canPay)
+    return panel(
+      progress?.nextAction === "withdrawn"
+        ? "Application withdrawn"
+        : "Review your application",
+      "Complete or resume your application before continuing to payment.",
+      <Link className={linkStyle} href="/apply">
+        Review application
+      </Link>,
+    );
+  if (checkoutQuery.isError)
+    return panel(
+      "Checkout is unavailable",
+      "No payment has been made by this page. If you already paid, wait for confirmation before trying again.",
+      <>
+        <p role="alert" className="text-sm text-status-danger">
+          {isAuthError(checkoutQuery.error)
+            ? "Your application session expired."
+            : "We couldn’t prepare checkout. Please try again."}
+        </p>
+        {isAuthError(checkoutQuery.error) ? (
+          <Link className={linkStyle} href="/apply">
+            Resume application
+          </Link>
+        ) : (
+          <button className={linkStyle} onClick={() => void refetchCheckout()}>
+            Retry checkout
+          </button>
+        )}
+      </>,
+    );
 
   // State 5: Seat Held & Tuition Checkout Handoff (Screens 09 & 10)
   const isExpired =
@@ -436,10 +430,10 @@ function PaymentContent() {
       {/* Top Banner (Screen 09 Reserved Notice) */}
       <div className="mb-6 flex items-center justify-between">
         <div>
-          <p className="text-[10px] font-bold uppercase tracking-[.14em] text-[#9a792d]">
+          <p className="text-[10px] font-bold uppercase tracking-[.14em] text-action-primary">
             Payment · Paystack Handoff
           </p>
-          <h1 className="brand mt-1 text-[24px] font-bold tracking-[-.04em] text-[#20231f] dark:text-[#f1efe8] sm:text-[29px]">
+          <h1 className="brand mt-1 text-[24px] font-bold tracking-[-.04em] text-text-primary sm:text-[29px]">
             Review tuition & pay securely
           </h1>
         </div>
@@ -465,7 +459,7 @@ function PaymentContent() {
           </div>
 
           {/* Countdown block */}
-          <div className="shrink-0 rounded-xl bg-[#20231f] px-5 py-3 text-center text-white">
+          <div className="shrink-0 rounded-xl bg-text-primary px-5 py-3 text-center text-white">
             <p className="text-[9px] font-bold uppercase tracking-wider text-white/60">
               Reservation expires in
             </p>
@@ -484,12 +478,12 @@ function PaymentContent() {
         <div className="grid gap-7 lg:grid-cols-[1.15fr_.85fr]">
           {/* Left Column: Plan selector */}
           <div>
-            <div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-wider text-[#8e712d]">
+            <div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-wider text-action-primary">
               <LockKeyhole className="h-3.5 w-3.5" />
               <span>Secure payment handoff</span>
             </div>
 
-            <h2 className="brand mt-3 text-lg font-bold text-[#20231f] dark:text-[#f1efe8]">
+            <h2 className="brand mt-3 text-lg font-bold text-text-primary">
               Confirm your tuition plan
             </h2>
             <p className="muted mt-1 text-xs leading-5 text-text-secondary">
@@ -498,47 +492,21 @@ function PaymentContent() {
             </p>
 
             <div className="mt-5 space-y-3">
-              <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-[#c39a3b] bg-[#f1ead7]/50 p-4 dark:border-[#ab8a3e] dark:bg-[#302b1d]/80">
-                <input
-                  type="radio"
-                  name="payplan"
-                  checked
-                  readOnly
-                  className="mt-1 h-4 w-4 text-[#c39a3b] focus:ring-[#c39a3b]"
-                />
+              <div className="flex items-start gap-3 rounded-xl border border-border-default bg-surface-subtle p-4">
                 <div>
                   <b className="block text-xs font-bold text-text-primary">
-                    Initial instalment
+                    Amount due now
                   </b>
                   <small className="mt-1 block text-[11px] text-text-secondary leading-snug">
-                    Enables seat confirmation; the remaining schedule is shown
-                    after checkout.
+                    The amount follows your course’s payment terms. Any
+                    remaining installments are shown in your learner billing
+                    page.
                   </small>
                 </div>
                 <b className="ml-auto text-xs font-bold text-text-primary">
                   {amountDue}
                 </b>
-              </label>
-
-              <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-border-default bg-surface-raised p-4 opacity-75 hover:border-text-muted/40">
-                <input
-                  type="radio"
-                  name="payplan"
-                  disabled
-                  className="mt-1 h-4 w-4 text-[#c39a3b] focus:ring-[#c39a3b]"
-                />
-                <div>
-                  <b className="block text-xs font-bold text-text-primary">
-                    Pay full tuition
-                  </b>
-                  <small className="mt-1 block text-[11px] text-text-secondary leading-snug">
-                    One single payment for the full programme tuition.
-                  </small>
-                </div>
-                <b className="ml-auto text-xs font-bold text-text-muted">
-                  {amountDue}
-                </b>
-              </label>
+              </div>
             </div>
 
             <p className="mt-4 flex items-center gap-1.5 text-[11px] text-text-muted">
@@ -574,12 +542,17 @@ function PaymentContent() {
               <span>{amountDue}</span>
             </div>
 
+            {checkoutLinkError && (
+              <p role="alert" className="mt-3 text-sm text-status-danger">
+                {checkoutLinkError}
+              </p>
+            )}
             {isExpired ? (
               <button
                 type="button"
                 onClick={() => renewMutation.mutate(applicationId)}
                 disabled={renewMutation.isPending}
-                className="mt-5 flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-[#c39a3b] px-4 text-xs font-bold text-[#20231f] shadow-xs hover:bg-[#d0a94e] active:scale-[.98]"
+                className="mt-5 flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-action-primary px-4 text-xs font-bold text-action-primary-foreground shadow-xs hover:bg-action-primary-hover active:scale-[.98]"
               >
                 {renewMutation.isPending ? (
                   <>
@@ -598,7 +571,7 @@ function PaymentContent() {
                 type="button"
                 onClick={handleProceedToCheckout}
                 disabled={isRedirecting || !checkout?.authorizationUrl}
-                className="mt-5 flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-[#c39a3b] px-4 text-xs font-bold text-[#20231f] shadow-xs hover:bg-[#d0a94e] active:scale-[.98] disabled:opacity-60"
+                className="mt-5 flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-action-primary px-4 text-xs font-bold text-action-primary-foreground shadow-xs hover:bg-action-primary-hover active:scale-[.98] disabled:opacity-60"
               >
                 {isRedirecting ? (
                   <>
@@ -631,7 +604,7 @@ export default function PaymentPage() {
       <React.Suspense
         fallback={
           <div className="flex flex-col items-center justify-center min-h-[50vh] space-y-4">
-            <Loader2 className="h-8 w-8 animate-spin text-[#c39a3b]" />
+            <Loader2 className="h-8 w-8 animate-spin text-action-primary" />
             <p className="text-xs text-text-secondary">
               Loading payment workspace...
             </p>

@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import Link from "next/link";
+import { DocumentPreview } from "@/components/assignments/document-preview";
 import {
   useMutation,
   useQueries,
@@ -1117,18 +1118,9 @@ function ReviewForm({
                 Open repository ↗
               </a>
             )}
-            {revision?.files.map((f) => (
-              <div
-                key={f.id}
-                className="mt-3 rounded-lg border border-border-default p-3"
-              >
-                <b className="text-xs font-semibold">{f.filename}</b>
-                <p className="mt-1 text-xs text-text-muted">
-                  {(f.sizeBytes / 1048576).toFixed(2)} MB · {f.contentType}
-                </p>
-                <p className="mt-1 text-xs text-text-muted">
-                  File preview is unavailable in the Academy API.
-                </p>
+            {revision?.files.map((file) => (
+              <div key={file.id} className="mt-3">
+                <DocumentPreview file={file} submissionId={submission.id} />
               </div>
             ))}
             <div className="mt-4 rounded-lg border border-border-default bg-surface-card p-4">
@@ -1163,6 +1155,11 @@ function ReviewForm({
                     Open repository ↗
                   </a>
                 )}
+                {r.files.map((file) => (
+                  <div key={file.id} className="mt-3">
+                    <DocumentPreview file={file} submissionId={submission.id} />
+                  </div>
+                ))}
                 {submission.grades
                   .filter((g) => g.revisionId === r.id)
                   .map((g) => (

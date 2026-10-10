@@ -1083,13 +1083,60 @@ export const listTeachingLearnerReports = (
     { searchParams: params },
   );
 
-export async function listTeachingCohorts(params?: { limit?: number; offset?: number }): Promise<CohortListSuccess> {
-  return apiClient<CohortListSuccess>("/v1/academy/teaching/cohorts", { method: "GET", searchParams: params });
+export async function listTeachingCohorts(params?: {
+  limit?: number;
+  offset?: number;
+}): Promise<CohortListSuccess> {
+  return apiClient<CohortListSuccess>("/v1/academy/teaching/cohorts", {
+    method: "GET",
+    searchParams: params,
+  });
 }
-export async function listTeachingCourses(cohortId: string, params?: { limit?: number; offset?: number }): Promise<CourseListSuccess> {
-  return apiClient<CourseListSuccess>(`/v1/academy/teaching/cohorts/${cohortId}/courses`, { method: "GET", searchParams: params });
+export async function listTeachingCourses(
+  cohortId: string,
+  params?: { limit?: number; offset?: number },
+): Promise<CourseListSuccess> {
+  return apiClient<CourseListSuccess>(
+    `/v1/academy/teaching/cohorts/${cohortId}/courses`,
+    { method: "GET", searchParams: params },
+  );
 }
 
-export async function listCourseCurricula(courseId: string, params?: { limit?: number; offset?: number }): Promise<components["schemas"]["CurriculumListSuccess"]> {
-  return apiClient<components["schemas"]["CurriculumListSuccess"]>(`/v1/academy/courses/${courseId}/curricula`, { method: "GET", searchParams: params });
+export async function listCourseCurricula(
+  courseId: string,
+  params?: { limit?: number; offset?: number },
+): Promise<components["schemas"]["CurriculumListSuccess"]> {
+  return apiClient<components["schemas"]["CurriculumListSuccess"]>(
+    `/v1/academy/courses/${courseId}/curricula`,
+    { method: "GET", searchParams: params },
+  );
+}
+
+export type AssignmentFile = components["schemas"]["AssignmentFile"];
+export type AssignmentFileInput = components["schemas"]["AssignmentFileInput"];
+export async function uploadAssignmentFile(
+  assignmentId: string,
+  file: File,
+  signal?: AbortSignal,
+) {
+  const body = new FormData();
+  body.append("file", file);
+  return apiClient<components["schemas"]["AssignmentUploadSuccess"]>(
+    `/v1/academy/assignments/${encodeURIComponent(assignmentId)}/files`,
+    { method: "POST", body, signal },
+  );
+}
+export async function readAssignmentFile(
+  submissionId: string,
+  fileId: string,
+  signal?: AbortSignal,
+) {
+  return apiClient<Blob>(
+    `/v1/academy/assignment-submissions/${encodeURIComponent(submissionId)}/files/${encodeURIComponent(fileId)}`,
+    {
+      responseType: "blob",
+      signal,
+      headers: { Accept: "application/octet-stream" },
+    },
+  );
 }

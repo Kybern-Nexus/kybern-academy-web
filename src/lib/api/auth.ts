@@ -8,14 +8,20 @@ export type LoginSuccess = components["schemas"]["LoginSuccess"];
 export type CurrentUserData = components["schemas"]["CurrentUserData"];
 export type CurrentUserSuccess = components["schemas"]["CurrentUserSuccess"];
 export type SessionRefreshData = components["schemas"]["SessionRefreshData"];
-export type SessionRefreshSuccess = components["schemas"]["SessionRefreshSuccess"];
+export type SessionRefreshSuccess =
+  components["schemas"]["SessionRefreshSuccess"];
 export type LoginRequest = components["schemas"]["LoginRequest"];
-export type FirstLoginPasswordRequest = components["schemas"]["FirstLoginPasswordRequest"];
-export type TokenPasswordRequest = components["schemas"]["TokenPasswordRequest"];
+export type FirstLoginPasswordRequest =
+  components["schemas"]["FirstLoginPasswordRequest"];
+export type TokenPasswordRequest =
+  components["schemas"]["TokenPasswordRequest"];
 export type EmailRequest = components["schemas"]["EmailRequest"];
-export type AcceptInvitationRequest = components["schemas"]["AcceptInvitationRequest"];
-export type AcceptedInvitationSuccess = components["schemas"]["AcceptedInvitationSuccess"];
-export type AcceptedInvitationData = components["schemas"]["AcceptedInvitationData"];
+export type AcceptInvitationRequest =
+  components["schemas"]["AcceptInvitationRequest"];
+export type AcceptedInvitationSuccess =
+  components["schemas"]["AcceptedInvitationSuccess"];
+export type AcceptedInvitationData =
+  components["schemas"]["AcceptedInvitationData"];
 
 /**
  * Authenticate with email and password.
@@ -42,7 +48,7 @@ export async function login(credentials: LoginRequest): Promise<LoginData> {
  * POST /v1/auth/password/first-login
  */
 export async function changeFirstLoginPassword(
-  request: FirstLoginPasswordRequest
+  request: FirstLoginPasswordRequest,
 ): Promise<void> {
   await apiClient<void>("/v1/auth/password/first-login", {
     method: "POST",
@@ -98,7 +104,7 @@ export async function refreshSession(): Promise<SessionRefreshData> {
  * POST /v1/auth/password-setup/confirm
  */
 export async function confirmPasswordSetup(
-  params: TokenPasswordRequest
+  params: TokenPasswordRequest,
 ): Promise<void> {
   await apiClient<void>("/v1/auth/password-setup/confirm", {
     method: "POST",
@@ -122,7 +128,7 @@ export async function requestPasswordReset(email: string): Promise<void> {
  * POST /v1/auth/password-reset/confirm
  */
 export async function confirmPasswordReset(
-  params: TokenPasswordRequest
+  params: TokenPasswordRequest,
 ): Promise<void> {
   await apiClient<void>("/v1/auth/password-reset/confirm", {
     method: "POST",
@@ -135,14 +141,22 @@ export async function confirmPasswordReset(
  * POST /v1/identity/invitations/accept
  */
 export async function acceptInvitation(
-  request: AcceptInvitationRequest
+  request: AcceptInvitationRequest,
 ): Promise<AcceptedInvitationData> {
   const result = await apiClient<AcceptedInvitationSuccess>(
     "/v1/identity/invitations/accept",
     {
       method: "POST",
       body: request,
-    }
+    },
   );
   return result.data;
+}
+
+/** Non-enumerating recovery for an existing, verified passwordless account. */
+export async function requestPasswordSetup(email: string): Promise<void> {
+  await apiClient<void>("/v1/auth/password-setup/request", {
+    method: "POST",
+    body: { email },
+  });
 }

@@ -3,6 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useInvitationLink } from "@/lib/auth/invitation-link";
 import { acceptInvitation } from "@/lib/api/auth";
 import { InstructorAccessLayout } from "@/components/auth/instructor-access-layout";
 import { Button } from "@/components/ui/button";
@@ -20,17 +21,7 @@ import { isKybernApiError } from "@/lib/errors";
 
 export default function AcceptInvitationPage() {
   const router = useRouter();
-  const [token, setToken] = React.useState<string | null>(() => {
-    if (typeof window !== "undefined") {
-      const hash = window.location.hash;
-      if (hash.startsWith("#token=")) {
-        return hash.replace("#token=", "");
-      }
-      const searchParams = new URLSearchParams(window.location.search);
-      return searchParams.get("token");
-    }
-    return null;
-  });
+  const { token, ready, clearToken } = useInvitationLink();
   const [newPassword, setNewPassword] = React.useState("");
   const [confirmPassword, setConfirmPassword] = React.useState("");
   const [showPassword, setShowPassword] = React.useState(false);
@@ -39,18 +30,17 @@ export default function AcceptInvitationPage() {
   const [success, setSuccess] = React.useState(false);
 
   React.useEffect(() => {
-    const handleHashChange = () => {
-      const hash = window.location.hash;
-      if (hash.startsWith("#token=")) {
-        setToken(hash.replace("#token=", ""));
-      }
-    };
-    window.addEventListener("hashchange", handleHashChange);
-    return () => window.removeEventListener("hashchange", handleHashChange);
-  }, []);
+    if (!success) return;
+    const timer = window.setTimeout(
+      () => router.replace("/login?redirect=/instructor&accepted=1"),
+      2000,
+    );
+    return () => window.clearTimeout(timer);
+  }, [success, router]);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (isLoading) return;
     setErrorMessage(null);
 
     if (!token) {
@@ -78,9 +68,9 @@ export default function AcceptInvitationPage() {
         password: newPassword,
       });
       setSuccess(true);
-      setTimeout(() => {
-        router.push("/login?redirect=/instructor&accepted=1");
-      }, 2000);
+      clearToken();
+      setNewPassword("");
+      setConfirmPassword("");
     } catch (err) {
       setErrorMessage(
         isKybernApiError(err)
@@ -97,9 +87,11 @@ export default function AcceptInvitationPage() {
       title={
         success
           ? "Your instructor access is ready."
-          : token
-            ? "Your teaching workspace starts here."
-            : "Your invitation link is unavailable."
+          : !ready
+            ? "Checking your invitation…"
+            : token
+              ? "Your teaching workspace starts here."
+              : "Your invitation link is unavailable."
       }
     >
       <div className="access-form-card space-y-5">
@@ -131,6 +123,10 @@ export default function AcceptInvitationPage() {
               <ArrowRight className="h-3.5 w-3.5" />
             </Link>
           </div>
+        ) : !ready ? (
+          <p role="status" className="text-sm text-text-muted">
+            Checking your invitation…
+          </p>
         ) : !token ? (
           <div className="space-y-4 text-center">
             <div
@@ -178,6 +174,7 @@ export default function AcceptInvitationPage() {
                   onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
                     setNewPassword(e.target.value)
                   }
+                  autoComplete="new-password"
                   required
                   minLength={15}
                   className="pr-10"
@@ -185,7 +182,7 @@ export default function AcceptInvitationPage() {
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-text-muted hover:text-text-primary"
+                  className="absolute right-1 top-1/2 -translate-y-1/2 rounded-control p-2 text-text-muted transition-colors hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
                   aria-label={showPassword ? "Hide password" : "Show password"}
                 >
                   {showPassword ? (
@@ -216,6 +213,7 @@ export default function AcceptInvitationPage() {
                 onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
                   setConfirmPassword(e.target.value)
                 }
+                autoComplete="new-password"
                 required
                 minLength={15}
               />

@@ -260,4 +260,134 @@ describe("LearnerAssignmentsPage", () => {
       await screen.findByText("No Course Enrollments Found"),
     ).toBeInTheDocument();
   });
+  it("submits uploaded documents and previews the persisted revision after submission", async () => {
+    vi.spyOn(authHook, "useAuth").mockReturnValue({
+      user: {
+        id: "u1",
+        email: "student@example.test",
+        status: "active",
+        createdAt: "2026-01-01",
+        updatedAt: "2026-01-01",
+      },
+      sessionId: "s1",
+      isLoading: false,
+      isAuthenticated: true,
+      mustChangePassword: false,
+      changeFirstLoginPassword: vi.fn(),
+      login: vi.fn(),
+      logout: vi.fn(),
+      refetchUser: vi.fn(),
+    });
+    vi.spyOn(academyApi, "listMyEnrollments").mockResolvedValue({
+      data: { enrollments: [mockEnrollment] },
+    });
+    vi.spyOn(academyApi, "listCourseAssignments").mockResolvedValue({
+      data: [
+        {
+          ...mockAssignments[0],
+          filesAllowed: true,
+          maximumFiles: 2,
+          repositoryRequired: false,
+        },
+      ],
+      meta: { limit: 50, offset: 0, total: 1 },
+    });
+    const receipt = {
+      objectKey: "assignments/u1/asg-1/synthetic",
+      filename: "evidence.pdf",
+      contentType: "application/pdf",
+      sizeBytes: 8,
+      sha256: "a".repeat(64),
+    };
+    const file = {
+      id: "file-1",
+      position: 1,
+      filename: receipt.filename,
+      contentType: receipt.contentType,
+      sizeBytes: receipt.sizeBytes,
+      sha256: receipt.sha256,
+      createdAt: "2026-10-10T00:00:00Z",
+    };
+    const submission: academyApi.AssignmentSubmission = {
+      id: "sub-1",
+      assignmentId: "asg-1",
+      status: "pending",
+      currentRevisionId: "rev-1",
+      currentGradeId: null,
+      revisionCount: 1,
+      submittedAt: "2026-10-10T00:00:00Z",
+      updatedAt: "2026-10-10T00:00:00Z",
+      revisions: [
+        {
+          id: "rev-1",
+          revisionNumber: 1,
+          repositoryUrl: "",
+          comment: "",
+          submittedAt: "2026-10-10T00:00:00Z",
+          files: [file],
+        },
+      ],
+      grades: [],
+    };
+    vi.spyOn(academyApi, "getMyAssignmentSubmission")
+      .mockResolvedValueOnce({
+        data: undefined as unknown as academyApi.AssignmentSubmission,
+      })
+      .mockResolvedValue({ data: submission });
+    vi.spyOn(academyApi, "uploadAssignmentFile").mockResolvedValue({
+      data: receipt,
+    });
+    const submit = vi
+      .spyOn(academyApi, "submitAssignment")
+      .mockResolvedValue({ data: submission });
+    vi.spyOn(academyApi, "readAssignmentFile").mockResolvedValue(
+      new Blob(["%PDF-1.7"], { type: "application/pdf" }),
+    );
+    Object.defineProperty(URL, "createObjectURL", {
+      configurable: true,
+      value: vi.fn(() => "blob:synthetic-submitted-document"),
+    });
+    Object.defineProperty(URL, "revokeObjectURL", {
+      configurable: true,
+      value: vi.fn(),
+    });
+    renderWithClient(<LearnerAssignmentsPage />);
+    fireEvent.click(
+      await screen.findByRole("button", { name: /Submit Assignment/i }),
+    );
+    const input = await screen.findByLabelText("Choose supporting documents");
+    fireEvent.change(input, {
+      target: {
+        files: [
+          new File(["%PDF-1.7"], "evidence.pdf", { type: "application/pdf" }),
+        ],
+      },
+    });
+    await screen.findByText("Uploaded · ready to submit");
+    await waitFor(() =>
+      expect(
+        screen.getByRole("button", { name: /Submit Revision/i }),
+      ).toBeEnabled(),
+    );
+    fireEvent.click(screen.getByRole("button", { name: /Submit Revision/i }));
+    await waitFor(() =>
+      expect(submit).toHaveBeenCalledWith("asg-1", {
+        repositoryUrl: "",
+        comment: "",
+        files: [receipt],
+      }),
+    );
+    await screen.findByText("Assignment Submitted Successfully!");
+    expect(await screen.findByText(/Submitted document/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Preview" }));
+    expect(await screen.findByTitle("Preview of evidence.pdf")).toHaveAttribute(
+      "src",
+      "blob:synthetic-submitted-document",
+    );
+    expect(academyApi.readAssignmentFile).toHaveBeenCalledWith(
+      "sub-1",
+      "file-1",
+      expect.any(AbortSignal),
+    );
+  });
 });

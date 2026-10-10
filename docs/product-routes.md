@@ -14,11 +14,13 @@ This document tracks the route map and implementation phases for `kybern-academy
 
 - `/login` — Gateway session login, instructor invitation handoff, and credential operations.
 - `/first-login-password` — Required permanent-password update after a privileged instructor invitation; changing it revokes the current session and returns the instructor to sign in.
+- `/password-setup` — Request a new one-time first-password link for an eligible verified account.
+- `/set-password` — Create a password from the emailed setup link, then sign in for learner access.
 - `/verify-email` — Verification link confirmation.
 - `/password-reset` — Password recovery flow.
 - `/learn` — Learner overview, enrolled courses, upcoming sessions.
 - `/learn/courses/[courseId]` — Course workspace, syllabus, class recordings, resources.
-- `/learn/assignments` — Assignment briefs, deadlines, submission status.
+- `/learn/assignments` — Assignment briefs, deadlines, private document uploads, previews before/after submission, immutable revision history and submission status.
 - `/learn/discussions` — Course topic discussions and announcements.
 - `/labs` — Shared Break-It Labs catalogue; `/learn/labs` redirects here. Public solutions and authenticated course labs use this entry point.
 - `/learn/notifications` — Activity and system notifications.
