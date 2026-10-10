@@ -21,7 +21,7 @@ function renderWithClient(ui: React.ReactElement) {
     },
   });
   return render(
-    <QueryClientProvider client={queryClient}>{ui}</QueryClientProvider>
+    <QueryClientProvider client={queryClient}>{ui}</QueryClientProvider>,
   );
 }
 
@@ -45,7 +45,8 @@ describe("LearnerBillingPage", () => {
       leadInstructorAssignmentId: "inst-1",
       code: "DIST-SYS-101",
       name: "Distributed Systems Engineering",
-      description: "Master raft consensus, multi-region database topology, and gRPC.",
+      description:
+        "Master raft consensus, multi-region database topology, and gRPC.",
       tuitionAmountMinor: 100000000,
       currency: "NGN",
       installmentTerms: null,
@@ -133,6 +134,8 @@ describe("LearnerBillingPage", () => {
       sessionId: "s1",
       isLoading: false,
       isAuthenticated: true,
+      mustChangePassword: false,
+      changeFirstLoginPassword: vi.fn(),
       login: vi.fn(),
       logout: vi.fn(),
       refetchUser: vi.fn(),
@@ -150,13 +153,13 @@ describe("LearnerBillingPage", () => {
 
     renderWithClient(<LearnerBillingPage />);
 
-    expect(await screen.findByText("TOTAL TUITION")).toBeInTheDocument();
-    expect(screen.getByText("PAID TO DATE")).toBeInTheDocument();
-    expect(screen.getByText("REMAINING BALANCE")).toBeInTheDocument();
+    expect(await screen.findByText("Total tuition")).toBeInTheDocument();
+    expect(screen.getByText("Paid so far")).toBeInTheDocument();
+    expect(screen.getByText("Remaining")).toBeInTheDocument();
     expect(screen.getByText("PARTIALLY PAID")).toBeInTheDocument();
 
     // Check installment schedule
-    expect(screen.getByText("Installment Payment Schedule")).toBeInTheDocument();
+    expect(screen.getByText("Your payment plan")).toBeInTheDocument();
     expect(screen.getByText("Part 1")).toBeInTheDocument();
     expect(screen.getByText("Part 2")).toBeInTheDocument();
     expect(screen.getByText("PAID")).toBeInTheDocument();
@@ -179,6 +182,8 @@ describe("LearnerBillingPage", () => {
       sessionId: "s1",
       isLoading: false,
       isAuthenticated: true,
+      mustChangePassword: false,
+      changeFirstLoginPassword: vi.fn(),
       login: vi.fn(),
       logout: vi.fn(),
       refetchUser: vi.fn(),
@@ -201,9 +206,13 @@ describe("LearnerBillingPage", () => {
     });
     fireEvent.click(viewReceiptBtn);
 
-    expect(await screen.findByText("Official Tuition Receipt")).toBeInTheDocument();
+    expect(
+      await screen.findByText("Official Tuition Receipt"),
+    ).toBeInTheDocument();
     expect(screen.getByText("student@example.test")).toBeInTheDocument();
-    expect(screen.getByText("Distributed Systems Engineering")).toBeInTheDocument();
+    expect(
+      screen.getByText("Distributed Systems Engineering"),
+    ).toBeInTheDocument();
   });
 
   it("triggers installment checkout mutation when clicking Pay Next Installment", async () => {
@@ -218,6 +227,8 @@ describe("LearnerBillingPage", () => {
       sessionId: "s1",
       isLoading: false,
       isAuthenticated: true,
+      mustChangePassword: false,
+      changeFirstLoginPassword: vi.fn(),
       login: vi.fn(),
       logout: vi.fn(),
       refetchUser: vi.fn(),
@@ -268,6 +279,8 @@ describe("LearnerBillingPage", () => {
       sessionId: "s1",
       isLoading: false,
       isAuthenticated: true,
+      mustChangePassword: false,
+      changeFirstLoginPassword: vi.fn(),
       login: vi.fn(),
       logout: vi.fn(),
       refetchUser: vi.fn(),
@@ -289,10 +302,10 @@ describe("LearnerBillingPage", () => {
     renderWithClient(<LearnerBillingPage />);
 
     expect(
-      await screen.findByText("Payment Locked for Verification")
+      await screen.findByText("Payment Locked for Verification"),
     ).toBeInTheDocument();
     expect(
-      screen.queryByRole("button", { name: /Pay Next Installment/i })
-    ).not.toBeInTheDocument();
+      screen.getByRole("button", { name: /Pay Next Installment/i }),
+    ).toBeDisabled();
   });
 });

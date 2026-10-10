@@ -20,7 +20,7 @@ export function PageHeader({
     <div
       className={cn(
         "flex flex-col gap-4 border-b border-border-default pb-6 md:flex-row md:items-end md:justify-between",
-        className
+        className,
       )}
     >
       <div className="space-y-1.5">
@@ -29,7 +29,7 @@ export function PageHeader({
             {breadcrumbs}
           </nav>
         )}
-        <h1 className="text-2xl font-bold tracking-tight text-text-primary sm:text-3xl">
+        <h1 className="font-display text-3xl font-bold tracking-[-.04em] text-text-primary sm:text-3xl">
           {title}
         </h1>
         {description && (
@@ -39,9 +39,7 @@ export function PageHeader({
         )}
       </div>
       {actions && (
-        <div className="flex shrink-0 items-center gap-3">
-          {actions}
-        </div>
+        <div className="flex shrink-0 items-center gap-3">{actions}</div>
       )}
     </div>
   );

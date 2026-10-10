@@ -4,6 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { acceptInvitation } from "@/lib/api/auth";
+import { InstructorAccessLayout } from "@/components/auth/instructor-access-layout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -53,7 +54,9 @@ export default function AcceptInvitationPage() {
     setErrorMessage(null);
 
     if (!token) {
-      setErrorMessage("No invitation token detected. Please check the invitation link.");
+      setErrorMessage(
+        "No invitation token detected. Please check the invitation link.",
+      );
       return;
     }
 
@@ -82,7 +85,7 @@ export default function AcceptInvitationPage() {
       setErrorMessage(
         isKybernApiError(err)
           ? err.message
-          : "Failed to accept invitation. The invitation may be expired or already used."
+          : "Failed to accept invitation. The invitation may be expired or already used.",
       );
     } finally {
       setIsLoading(false);
@@ -90,18 +93,27 @@ export default function AcceptInvitationPage() {
   }
 
   return (
-    <div className="flex min-h-[calc(100vh-4rem)] items-center justify-center p-4">
-      <div className="w-full max-w-md space-y-8 rounded-card border border-border-default bg-surface-raised p-8 shadow-sm">
+    <InstructorAccessLayout
+      title={
+        success
+          ? "Your instructor access is ready."
+          : token
+            ? "Your teaching workspace starts here."
+            : "Your invitation link is unavailable."
+      }
+    >
+      <div className="access-form-card space-y-5">
         {/* Header */}
         <div className="text-center space-y-2">
           <div className="inline-flex h-12 w-12 items-center justify-center rounded-control bg-action-primary text-action-primary-foreground font-bold shadow-xs">
             <GraduationCap className="h-6 w-6" />
           </div>
-          <h1 className="text-2xl font-bold tracking-tight text-text-primary">
-            Accept Instructor Invitation
-          </h1>
+          <h2 className="access-form-title text-2xl font-bold tracking-tight text-text-primary">
+            Join Kybern Academy as an instructor
+          </h2>
           <p className="text-sm text-text-muted">
-            Establish your credentials to activate your Kybern Academy instructor workspace.
+            Establish your credentials to activate your Kybern Academy
+            instructor workspace.
           </p>
         </div>
 
@@ -126,10 +138,13 @@ export default function AcceptInvitationPage() {
               className="p-4 rounded-control border border-status-danger/30 bg-status-danger/10 text-xs text-status-danger flex items-center justify-center gap-2"
             >
               <AlertCircle className="h-4 w-4 shrink-0" />
-              <span>Missing invitation token in URL. Please click the exact link from your email.</span>
+              <span>
+                Missing invitation token in URL. Please click the exact link
+                from your email.
+              </span>
             </div>
             <Link
-              href="/login"
+              href="/login?redirect=%2Finstructor"
               className="inline-flex items-center gap-1.5 text-xs font-semibold text-text-muted hover:text-text-primary"
             >
               <span>Return to Login</span>
@@ -171,7 +186,7 @@ export default function AcceptInvitationPage() {
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
                   className="absolute right-3 top-1/2 -translate-y-1/2 text-text-muted hover:text-text-primary"
-                  tabIndex={-1}
+                  aria-label={showPassword ? "Hide password" : "Show password"}
                 >
                   {showPassword ? (
                     <EyeOff className="h-4 w-4" />
@@ -181,7 +196,8 @@ export default function AcceptInvitationPage() {
                 </button>
               </div>
               <p className="text-[11px] text-text-muted mt-1">
-                Must be at least 15 characters (Argon2id encrypted).
+                Use at least 15 characters. You’ll choose your permanent
+                password at first sign-in.
               </p>
             </div>
 
@@ -210,14 +226,16 @@ export default function AcceptInvitationPage() {
               variant="primary"
               size="lg"
               disabled={isLoading}
-              className="w-full gap-2"
+              className="access-submit w-full gap-2"
             >
               <KeyRound className="h-4 w-4" />
-              <span>{isLoading ? "Activating Account..." : "Accept & Activate Workspace"}</span>
+              <span>
+                {isLoading ? "Activating Account..." : "Accept invitation"}
+              </span>
             </Button>
           </form>
         )}
       </div>
-    </div>
+    </InstructorAccessLayout>
   );
 }

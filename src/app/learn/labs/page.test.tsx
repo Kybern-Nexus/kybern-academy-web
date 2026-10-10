@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
-import LearnerLabsPage from "./page";
+import { CourseLabs as LearnerLabsPage } from "@/components/academy/course-labs";
 import * as authHook from "@/hooks/use-auth";
 import * as academyApi from "@/lib/api/academy";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -21,7 +21,7 @@ function renderWithClient(ui: React.ReactElement) {
     },
   });
   return render(
-    <QueryClientProvider client={queryClient}>{ui}</QueryClientProvider>
+    <QueryClientProvider client={queryClient}>{ui}</QueryClientProvider>,
   );
 }
 
@@ -45,7 +45,8 @@ describe("LearnerLabsPage", () => {
       leadInstructorAssignmentId: "inst-1",
       code: "DIST-SYS-101",
       name: "Distributed Systems Engineering",
-      description: "Master raft consensus, multi-region database topology, and gRPC.",
+      description:
+        "Master raft consensus, multi-region database topology, and gRPC.",
       tuitionAmountMinor: 100000000,
       currency: "NGN",
       installmentTerms: null,
@@ -74,9 +75,11 @@ describe("LearnerLabsPage", () => {
       id: "lab-1",
       courseId: "course-123",
       title: "Consensus Split-Brain Under Partition",
-      scenario: "Node isolated by iptables continues serving dirty reads to client queries.",
+      scenario:
+        "Node isolated by iptables continues serving dirty reads to client queries.",
       brokenArtifact: "func HandleVote(req VoteRequest) {\n  return true\n}",
-      officialSolution: "func HandleVote(req VoteRequest) {\n  if req.Term < currentTerm { return false }\n  return true\n}",
+      officialSolution:
+        "func HandleVote(req VoteRequest) {\n  if req.Term < currentTerm { return false }\n  return true\n}",
       opensAt: "2026-10-01T00:00:00Z",
       closesAt: "2026-10-30T23:59:59Z",
       status: "published",
@@ -99,6 +102,8 @@ describe("LearnerLabsPage", () => {
       sessionId: "s1",
       isLoading: false,
       isAuthenticated: true,
+      mustChangePassword: false,
+      changeFirstLoginPassword: vi.fn(),
       login: vi.fn(),
       logout: vi.fn(),
       refetchUser: vi.fn(),
@@ -120,12 +125,12 @@ describe("LearnerLabsPage", () => {
     renderWithClient(<LearnerLabsPage />);
 
     expect(
-      await screen.findByText("Break-It Production Labs")
+      await screen.findByRole("heading", { name: "Break-It Labs." }),
     ).toBeInTheDocument();
     expect(
-      await screen.findByText("Consensus Split-Brain Under Partition")
+      await screen.findByText("Consensus Split-Brain Under Partition"),
     ).toBeInTheDocument();
-    expect(screen.getByText("BREAK-IT LAB")).toBeInTheDocument();
+    expect(screen.getAllByText("open")[0]).toBeInTheDocument();
   });
 
   it("submits solution patch for an active incident challenge", async () => {
@@ -140,6 +145,8 @@ describe("LearnerLabsPage", () => {
       sessionId: "s1",
       isLoading: false,
       isAuthenticated: true,
+      mustChangePassword: false,
+      changeFirstLoginPassword: vi.fn(),
       login: vi.fn(),
       logout: vi.fn(),
       refetchUser: vi.fn(),
@@ -174,19 +181,25 @@ describe("LearnerLabsPage", () => {
 
     renderWithClient(<LearnerLabsPage />);
 
-    const submitBtn = await screen.findByRole("button", { name: /Submit Fix/i });
+    const submitBtn = await screen.findByRole("button", {
+      name: /Inspect failure/i,
+    });
     fireEvent.click(submitBtn);
 
-    expect(await screen.findByRole("dialog")).toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", { name: "Submit a repair" }),
+    ).toBeInTheDocument();
 
-    const patchInput = screen.getByLabelText(/Proposed Fix Code \/ Patch/i);
+    const patchInput = screen.getByLabelText(/Your proposed fix/i);
     fireEvent.change(patchInput, {
       target: {
         value: "if req.Term < currentTerm { return false }\nreturn true",
       },
     });
 
-    const dialogSubmitBtn = screen.getByRole("button", { name: /Submit Solution Fix/i });
+    const dialogSubmitBtn = screen.getByRole("button", {
+      name: /Submit fix for review/i,
+    });
     fireEvent.click(dialogSubmitBtn);
 
     await waitFor(() => {
@@ -196,7 +209,7 @@ describe("LearnerLabsPage", () => {
     });
 
     expect(
-      await screen.findByText("Solution Patch Submitted!")
+      await screen.findByText("Patch queued for review"),
     ).toBeInTheDocument();
   });
 
@@ -212,6 +225,8 @@ describe("LearnerLabsPage", () => {
       sessionId: "s1",
       isLoading: false,
       isAuthenticated: true,
+      mustChangePassword: false,
+      changeFirstLoginPassword: vi.fn(),
       login: vi.fn(),
       logout: vi.fn(),
       refetchUser: vi.fn(),
@@ -224,7 +239,7 @@ describe("LearnerLabsPage", () => {
     renderWithClient(<LearnerLabsPage />);
 
     expect(
-      await screen.findByText("No Course Enrollments Found")
+      await screen.findByText("No course enrollments yet"),
     ).toBeInTheDocument();
   });
 });

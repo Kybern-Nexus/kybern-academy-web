@@ -12,13 +12,15 @@ This document tracks the route map and implementation phases for `kybern-academy
 
 ## Phase 2: Identity & Learner Workspace
 
-- `/login` — Gateway session login, credential operations.
+- `/login` — Gateway session login, instructor invitation handoff, and credential operations.
+- `/first-login-password` — Required permanent-password update after a privileged instructor invitation; changing it revokes the current session and returns the instructor to sign in.
 - `/verify-email` — Verification link confirmation.
 - `/password-reset` — Password recovery flow.
 - `/learn` — Learner overview, enrolled courses, upcoming sessions.
 - `/learn/courses/[courseId]` — Course workspace, syllabus, class recordings, resources.
 - `/learn/assignments` — Assignment briefs, deadlines, submission status.
 - `/learn/discussions` — Course topic discussions and announcements.
+- `/labs` — Shared Break-It Labs catalogue; `/learn/labs` redirects here. Public solutions and authenticated course labs use this entry point.
 - `/learn/notifications` — Activity and system notifications.
 
 ## Phase 3: Instructor Workspace
@@ -26,9 +28,17 @@ This document tracks the route map and implementation phases for `kybern-academy
 - `/instructors` (or `/instructor`) — Instructor Workspace Overview, KPI statistics, and active teaching pillars.
 - `/instructor/curriculum` — Week-by-week curriculum design, module/resource authoring, and formal submission to platform administrators for review.
 - `/instructor/sessions` — Live session scheduling, rescheduling, cancellations, attendance roster tracking, and session recording publishing.
-- `/instructor/assignments` — Weekly coding assignment authoring, student repository inspection, and grading queue.
+- `/instructor/assignments` — Weekly assignment authoring, published-week selection, scheduling, submission settings, and roster summaries.
+- `/instructor/grading` — Submission review, immutable revision history, scores and learner feedback.
 - `/instructor/labs` — Break-It Labs exploit fix evaluation, review decisions, and official winner selection.
-- `/accept-invitation` — Instructor invitation token acceptance and credential establishment.
+- `/instructor/courses` — Exact-course operational report and read-only learner evidence roster.
+- `/instructor/discussions` — Course conversation, thread creation, and instructor replies.
+- `/instructor/notifications` — Private activity inbox and versioned notification preferences.
+- `/instructor/settings` — Actual sign-in identity, password-reset request, and browser sign-out.
+
+Course reports use the existing instructor-authorized reporting routes, requiring `academy.reporting.read` and an active assignment for the exact course. The public catalogue is not evidence of an instructor assignment; authorized teaching discovery uses `/v1/academy/teaching/cohorts` and `/v1/academy/teaching/cohorts/{cohortId}/courses`. Curriculum version discovery uses `/v1/academy/courses/{courseId}/curricula`.
+
+- `/accept-invitation` — Academy-owned instructor invitation acceptance and first credential setup. The administrator portal only initiates the invitation; Academy handles acceptance, sign-in, and first-login password change.
 
 > **Note on Administration**: As defined in `ADR-0002` and the canonical repository strategy, all administrative operations (`/v1/admin/*`, cohort management, curriculum review, student disciplinary lifecycle, operational reporting rollups) belong to the dedicated **`kybern-admin-web`** application (`admin.kybernnexus.com`).
 

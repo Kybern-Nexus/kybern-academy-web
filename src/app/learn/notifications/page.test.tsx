@@ -21,7 +21,7 @@ function renderWithClient(ui: React.ReactElement) {
     },
   });
   return render(
-    <QueryClientProvider client={queryClient}>{ui}</QueryClientProvider>
+    <QueryClientProvider client={queryClient}>{ui}</QueryClientProvider>,
   );
 }
 
@@ -69,6 +69,8 @@ describe("LearnerNotificationsPage", () => {
       sessionId: "s1",
       isLoading: false,
       isAuthenticated: true,
+      mustChangePassword: false,
+      changeFirstLoginPassword: vi.fn(),
       login: vi.fn(),
       logout: vi.fn(),
       refetchUser: vi.fn(),
@@ -82,19 +84,21 @@ describe("LearnerNotificationsPage", () => {
     renderWithClient(<LearnerNotificationsPage />);
 
     expect(
-      await screen.findByRole("heading", { name: "Activity & Notifications" })
+      await screen.findByRole("heading", { name: "Notifications" }),
     ).toBeInTheDocument();
 
     expect(
-      await screen.findByText("Assignment Graded & Reviewed")
+      await screen.findByText("Assignment Graded & Reviewed"),
     ).toBeInTheDocument();
     expect(
-      screen.getByText("Instructor Endorsed Your Response")
+      screen.getByText("Instructor Endorsed Your Response"),
     ).toBeInTheDocument();
 
-    expect(screen.getByRole("button", { name: "Mark Read" })).toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: "Mark All as Read" })
+      screen.getByRole("button", { name: "Mark Read" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Mark All as Read" }),
     ).toBeInTheDocument();
   });
 
@@ -110,6 +114,8 @@ describe("LearnerNotificationsPage", () => {
       sessionId: "s1",
       isLoading: false,
       isAuthenticated: true,
+      mustChangePassword: false,
+      changeFirstLoginPassword: vi.fn(),
       login: vi.fn(),
       logout: vi.fn(),
       refetchUser: vi.fn(),
@@ -131,7 +137,9 @@ describe("LearnerNotificationsPage", () => {
 
     renderWithClient(<LearnerNotificationsPage />);
 
-    const markReadBtn = await screen.findByRole("button", { name: "Mark Read" });
+    const markReadBtn = await screen.findByRole("button", {
+      name: "Mark Read",
+    });
     fireEvent.click(markReadBtn);
 
     await waitFor(() => {
@@ -151,6 +159,8 @@ describe("LearnerNotificationsPage", () => {
       sessionId: "s1",
       isLoading: false,
       isAuthenticated: true,
+      mustChangePassword: false,
+      changeFirstLoginPassword: vi.fn(),
       login: vi.fn(),
       logout: vi.fn(),
       refetchUser: vi.fn(),
@@ -172,6 +182,7 @@ describe("LearnerNotificationsPage", () => {
     const markAllBtn = await screen.findByRole("button", {
       name: "Mark All as Read",
     });
+    await waitFor(() => expect(markAllBtn).toBeEnabled());
     fireEvent.click(markAllBtn);
 
     await waitFor(() => {

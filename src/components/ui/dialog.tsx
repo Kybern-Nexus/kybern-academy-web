@@ -11,7 +11,9 @@ interface DialogContextValue {
   descriptionId: string;
 }
 
-const DialogContext = React.createContext<DialogContextValue | undefined>(undefined);
+const DialogContext = React.createContext<DialogContextValue | undefined>(
+  undefined,
+);
 
 export function Dialog({
   open,
@@ -56,7 +58,7 @@ export function DialogContent({
       // Focus first focusable element
       setTimeout(() => {
         const focusable = contentRef.current?.querySelectorAll<HTMLElement>(
-          'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
+          'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])',
         );
         focusable?.[0]?.focus();
       }, 50);
@@ -64,6 +66,22 @@ export function DialogContent({
       const handleKeyDown = (e: KeyboardEvent) => {
         if (e.key === "Escape") {
           onOpenChange(false);
+        }
+        if (e.key === "Tab") {
+          const elements = Array.from(
+            contentRef.current?.querySelectorAll<HTMLElement>(
+              'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex="0"]',
+            ) ?? [],
+          ).filter((element) => !element.hasAttribute("hidden"));
+          const first = elements[0];
+          const last = elements[elements.length - 1];
+          if (e.shiftKey && document.activeElement === first) {
+            e.preventDefault();
+            last?.focus();
+          } else if (!e.shiftKey && document.activeElement === last) {
+            e.preventDefault();
+            first?.focus();
+          }
         }
       };
 
@@ -96,7 +114,7 @@ export function DialogContent({
         aria-describedby={descriptionId}
         className={cn(
           "relative z-50 w-full max-w-lg rounded-card bg-surface-raised p-6 shadow-xl border border-border-default transition-all animate-in fade-in-0 zoom-in-95",
-          className
+          className,
         )}
       >
         <button
@@ -174,7 +192,7 @@ export function DialogFooter({
     <div
       className={cn(
         "flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-4 border-t border-border-default",
-        className
+        className,
       )}
     >
       {children}

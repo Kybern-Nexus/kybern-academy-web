@@ -21,7 +21,7 @@ function renderWithClient(ui: React.ReactElement) {
     },
   });
   return render(
-    <QueryClientProvider client={queryClient}>{ui}</QueryClientProvider>
+    <QueryClientProvider client={queryClient}>{ui}</QueryClientProvider>,
   );
 }
 
@@ -45,7 +45,8 @@ describe("LearnerDiscussionsPage", () => {
       leadInstructorAssignmentId: "inst-1",
       code: "DIST-SYS-101",
       name: "Distributed Systems Engineering",
-      description: "Master raft consensus, multi-region database topology, and gRPC.",
+      description:
+        "Master raft consensus, multi-region database topology, and gRPC.",
       tuitionAmountMinor: 100000000,
       currency: "NGN",
       installmentTerms: null,
@@ -80,7 +81,8 @@ describe("LearnerDiscussionsPage", () => {
       revisionCount: 1,
       replyCount: 1,
       title: "How to handle Raft network partitions?",
-      content: "Does the leader step down immediately upon missing heartbeat replies?",
+      content:
+        "Does the leader step down immediately upon missing heartbeat replies?",
       reactionCounts: { like: 3 },
       viewerReactions: ["like"],
       createdAt: "2026-10-01T10:00:00Z",
@@ -117,6 +119,8 @@ describe("LearnerDiscussionsPage", () => {
       sessionId: "s1",
       isLoading: false,
       isAuthenticated: true,
+      mustChangePassword: false,
+      changeFirstLoginPassword: vi.fn(),
       login: vi.fn(),
       logout: vi.fn(),
       refetchUser: vi.fn(),
@@ -136,17 +140,33 @@ describe("LearnerDiscussionsPage", () => {
     renderWithClient(<LearnerDiscussionsPage />);
 
     expect(
-      await screen.findByRole("heading", { name: "Course Discussions & Q&A" })
+      await screen.findByRole("heading", { name: "Threads" }),
     ).toBeInTheDocument();
 
     expect(
-      await screen.findByText("How to handle Raft network partitions?")
+      await screen.findByText("How to handle Raft network partitions?"),
     ).toBeInTheDocument();
     expect(
-      screen.getByText("Goroutine leak in connection pooling")
+      screen.getByText("Goroutine leak in connection pooling"),
     ).toBeInTheDocument();
     expect(screen.getByText("OPEN")).toBeInTheDocument();
     expect(screen.getByText("RESOLVED")).toBeInTheDocument();
+    await waitFor(() =>
+      expect(
+        screen.getByText("Resolved together").parentElement,
+      ).toHaveTextContent("1"),
+    );
+    fireEvent.change(screen.getByDisplayValue("All Statuses"), {
+      target: { value: "resolved" },
+    });
+    await waitFor(() =>
+      expect(
+        screen.queryByText("How to handle Raft network partitions?"),
+      ).not.toBeInTheDocument(),
+    );
+    expect(
+      await screen.findByText("Goroutine leak in connection pooling"),
+    ).toBeInTheDocument();
   });
 
   it("opens new topic modal and submits new discussion thread", async () => {
@@ -161,6 +181,8 @@ describe("LearnerDiscussionsPage", () => {
       sessionId: "s1",
       isLoading: false,
       isAuthenticated: true,
+      mustChangePassword: false,
+      changeFirstLoginPassword: vi.fn(),
       login: vi.fn(),
       logout: vi.fn(),
       refetchUser: vi.fn(),
@@ -190,7 +212,8 @@ describe("LearnerDiscussionsPage", () => {
           revisionCount: 1,
           replyCount: 0,
           title: "Database Read Replica Consistency",
-          content: "How does Postgres replication lag affect write-after-read consistency?",
+          content:
+            "How does Postgres replication lag affect write-after-read consistency?",
           reactionCounts: {},
           viewerReactions: [],
           createdAt: "2026-10-01T14:00:00Z",
@@ -200,10 +223,14 @@ describe("LearnerDiscussionsPage", () => {
 
     renderWithClient(<LearnerDiscussionsPage />);
 
-    const newTopicBtn = await screen.findByRole("button", { name: /New Topic/i });
+    const newTopicBtn = await screen.findByRole("button", {
+      name: /Start a thread/i,
+    });
     fireEvent.click(newTopicBtn);
 
-    expect(await screen.findByText("Start a New Discussion Topic")).toBeInTheDocument();
+    expect(
+      await screen.findByText("Start a New Discussion Topic"),
+    ).toBeInTheDocument();
 
     const titleInput = screen.getByLabelText(/Topic Title/i);
     const contentInput = screen.getByLabelText(/Details & Observations/i);
@@ -213,7 +240,8 @@ describe("LearnerDiscussionsPage", () => {
     });
     fireEvent.change(contentInput, {
       target: {
-        value: "How does Postgres replication lag affect write-after-read consistency?",
+        value:
+          "How does Postgres replication lag affect write-after-read consistency?",
       },
     });
 
@@ -223,7 +251,8 @@ describe("LearnerDiscussionsPage", () => {
     await waitFor(() => {
       expect(createMock).toHaveBeenCalledWith("course-123", {
         title: "Database Read Replica Consistency",
-        content: "How does Postgres replication lag affect write-after-read consistency?",
+        content:
+          "How does Postgres replication lag affect write-after-read consistency?",
         category: "question",
       });
     });
@@ -241,6 +270,8 @@ describe("LearnerDiscussionsPage", () => {
       sessionId: "s1",
       isLoading: false,
       isAuthenticated: true,
+      mustChangePassword: false,
+      changeFirstLoginPassword: vi.fn(),
       login: vi.fn(),
       logout: vi.fn(),
       refetchUser: vi.fn(),
@@ -269,7 +300,8 @@ describe("LearnerDiscussionsPage", () => {
             status: "open",
             currentRevisionId: "rev-r1",
             revisionCount: 1,
-            content: "The leader steps down if election timeout elapses without quorum.",
+            content:
+              "The leader steps down if election timeout elapses without quorum.",
             reactionCounts: { like: 2 },
             viewerReactions: ["like"],
             endorsement: {
@@ -306,7 +338,7 @@ describe("LearnerDiscussionsPage", () => {
     renderWithClient(<LearnerDiscussionsPage />);
 
     const threadItem = await screen.findByText(
-      "How to handle Raft network partitions?"
+      "How to handle Raft network partitions?",
     );
     fireEvent.click(threadItem);
 
@@ -314,13 +346,13 @@ describe("LearnerDiscussionsPage", () => {
     expect(await screen.findByText("Instructor Endorsed")).toBeInTheDocument();
     expect(
       screen.getByText(
-        "The leader steps down if election timeout elapses without quorum."
-      )
+        "The leader steps down if election timeout elapses without quorum.",
+      ),
     ).toBeInTheDocument();
 
     // Reply form
     const textarea = screen.getByPlaceholderText(
-      /Share code hints, architectural rationale/i
+      /Share code hints, architectural rationale/i,
     );
     fireEvent.change(textarea, {
       target: { value: "Thanks for clarifying this detail!" },

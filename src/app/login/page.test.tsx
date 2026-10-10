@@ -29,6 +29,8 @@ describe("LoginPage", () => {
       sessionId: null,
       isLoading: false,
       isAuthenticated: false,
+      mustChangePassword: false,
+      changeFirstLoginPassword: vi.fn(),
       login: vi.fn(),
       logout: vi.fn(),
       refetchUser: vi.fn(),
@@ -53,6 +55,8 @@ describe("LoginPage", () => {
       sessionId: "s1",
       isLoading: false,
       isAuthenticated: true,
+      mustChangePassword: false,
+      changeFirstLoginPassword: vi.fn(),
       login: vi.fn(),
       logout: vi.fn(),
       refetchUser: vi.fn(),
@@ -75,6 +79,8 @@ describe("LoginPage", () => {
       sessionId: null,
       isLoading: false,
       isAuthenticated: false,
+      mustChangePassword: false,
+      changeFirstLoginPassword: vi.fn(),
       login: loginMock,
       logout: vi.fn(),
       refetchUser: vi.fn(),
@@ -96,18 +102,22 @@ describe("LoginPage", () => {
         email: "learner@example.com",
         password: "ValidPassword123!",
       });
-      expect(mockPush).toHaveBeenCalledWith("/learn");
+      expect(mockReplace).toHaveBeenCalledWith("/learn");
     });
   });
 
   it("displays error message on failed login", async () => {
-    const loginMock = vi.fn().mockRejectedValue(new Error("Invalid email or password"));
+    const loginMock = vi
+      .fn()
+      .mockRejectedValue(new Error("Invalid email or password"));
 
     vi.spyOn(authHook, "useAuth").mockReturnValue({
       user: null,
       sessionId: null,
       isLoading: false,
       isAuthenticated: false,
+      mustChangePassword: false,
+      changeFirstLoginPassword: vi.fn(),
       login: loginMock,
       logout: vi.fn(),
       refetchUser: vi.fn(),
@@ -125,7 +135,9 @@ describe("LoginPage", () => {
     fireEvent.click(screen.getByRole("button", { name: /Sign In/i }));
 
     await waitFor(() => {
-      expect(screen.getByText(/Invalid email or password/i)).toBeInTheDocument();
+      expect(
+        screen.getByText(/Invalid email or password/i),
+      ).toBeInTheDocument();
     });
   });
 });

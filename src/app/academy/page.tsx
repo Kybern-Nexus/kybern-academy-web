@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { connection } from "next/server";
 import { PageHeader } from "@/components/ui/page-header";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { Button } from "@/components/ui/button";
@@ -9,7 +10,11 @@ import {
   type Cohort,
   type Course,
 } from "@/lib/api/academy";
-import { formatCurrency, formatDate, formatInstallmentTerms } from "@/lib/format";
+import {
+  formatCurrency,
+  formatDate,
+  formatInstallmentTerms,
+} from "@/lib/format";
 import {
   Calendar,
   Users,
@@ -45,29 +50,28 @@ async function getLiveCatalogue(): Promise<CohortWithCourses[]> {
             courses: coursesRes?.data || [],
           };
         } catch {
-          return {
-            cohort,
-            courses: [],
-          };
+          throw new Error(
+            "Course details could not be loaded. Please try again.",
+          );
         }
-      })
+      }),
     );
 
     return cohortsWithCourses;
-  } catch (error) {
-    console.error("Failed to load live catalogue:", error);
-    return [];
+  } catch {
+    throw new Error("Programmes could not be loaded. Please try again.");
   }
 }
 
 export default async function AcademyCataloguePage() {
+  await connection();
   const catalogue = await getLiveCatalogue();
 
   return (
     <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-10 md:py-16">
       <PageHeader
         title="Academy Cohort & Course Catalogue"
-        description="Review active cohorts, curriculum specifications, and server-owned tuition rates backed directly by the live Kybern Platform V2 Gateway."
+        description="Find your programme, explore the course details, and choose your next step."
         breadcrumbs={
           <div className="flex items-center gap-2 text-xs text-text-muted">
             <Link href="/" className="hover:text-text-primary">
@@ -91,11 +95,11 @@ export default async function AcademyCataloguePage() {
         {catalogue.length === 0 ? (
           <EmptyState
             title="No cohorts currently open for enrollment"
-            description="All active cohorts are either in progress or at maximum capacity. Subscribe or check back for upcoming admissions cycles."
+            description="Check back for the next admissions cycle."
             action={
               <Link href="/apply">
                 <Button variant="secondary" size="sm">
-                  Join waiting list
+                  Explore admissions
                 </Button>
               </Link>
             }
@@ -121,13 +125,20 @@ export default async function AcademyCataloguePage() {
                           status={isAccepting ? "success" : "neutral"}
                           size="sm"
                         >
-                          {isAccepting ? "Accepting Applications" : cohort.status}
+                          {isAccepting
+                            ? "Accepting Applications"
+                            : cohort.status}
                         </StatusBadge>
                       </div>
 
                       <div className="flex items-center gap-2 text-xs text-text-muted font-mono">
                         <Users className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span>Capacity: <strong className="text-text-primary">{cohort.capacity} seats</strong></span>
+                        <span>
+                          Capacity:{" "}
+                          <strong className="text-text-primary">
+                            {cohort.capacity} seats
+                          </strong>
+                        </span>
                       </div>
                     </div>
 
@@ -148,7 +159,10 @@ export default async function AcademyCataloguePage() {
                     {/* Timeline metadata */}
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-4 border-t border-border-default text-xs text-text-secondary">
                       <div className="flex items-center gap-2">
-                        <Clock className="h-4 w-4 text-text-muted shrink-0" aria-hidden="true" />
+                        <Clock
+                          className="h-4 w-4 text-text-muted shrink-0"
+                          aria-hidden="true"
+                        />
                         <span>
                           Applications Close:{" "}
                           <strong className="text-text-primary">
@@ -157,7 +171,10 @@ export default async function AcademyCataloguePage() {
                         </span>
                       </div>
                       <div className="flex items-center gap-2">
-                        <Calendar className="h-4 w-4 text-text-muted shrink-0" aria-hidden="true" />
+                        <Calendar
+                          className="h-4 w-4 text-text-muted shrink-0"
+                          aria-hidden="true"
+                        />
                         <span>
                           Cohort Starts:{" "}
                           <strong className="text-text-primary">
@@ -166,7 +183,10 @@ export default async function AcademyCataloguePage() {
                         </span>
                       </div>
                       <div className="flex items-center gap-2">
-                        <Sparkles className="h-4 w-4 text-text-muted shrink-0" aria-hidden="true" />
+                        <Sparkles
+                          className="h-4 w-4 text-text-muted shrink-0"
+                          aria-hidden="true"
+                        />
                         <span>
                           Cohort Concludes:{" "}
                           <strong className="text-text-primary">
@@ -181,7 +201,10 @@ export default async function AcademyCataloguePage() {
                   <div className="pt-6 border-t border-border-default space-y-4">
                     <div className="flex items-center justify-between">
                       <h3 className="text-sm font-semibold tracking-wide uppercase text-text-muted flex items-center gap-2">
-                        <BookOpen className="h-4 w-4 text-action-primary" aria-hidden="true" />
+                        <BookOpen
+                          className="h-4 w-4 text-action-primary"
+                          aria-hidden="true"
+                        />
                         <span>Published Courses ({courses.length})</span>
                       </h3>
                       <Link
@@ -202,10 +225,10 @@ export default async function AcademyCataloguePage() {
                         {courses.map((course) => {
                           const tuitionFormatted = formatCurrency(
                             course.tuitionAmountMinor,
-                            course.currency
+                            course.currency,
                           );
                           const installmentText = formatInstallmentTerms(
-                            course.installmentTerms
+                            course.installmentTerms,
                           );
 
                           return (
@@ -219,7 +242,8 @@ export default async function AcademyCataloguePage() {
                                     {course.code}
                                   </span>
                                   <StatusBadge status="brand" size="sm">
-                                    12 Weeks
+                                    {formatDate(cohort.startsAt)} –{" "}
+                                    {formatDate(cohort.endsAt)}
                                   </StatusBadge>
                                 </div>
                                 <h4 className="text-base font-bold text-text-primary">
@@ -232,22 +256,32 @@ export default async function AcademyCataloguePage() {
 
                               <div className="pt-3 border-t border-border-default/60 flex items-center justify-between gap-2">
                                 <div>
-                                  <span className="text-[11px] text-text-muted block">Tuition</span>
+                                  <span className="text-[11px] text-text-muted block">
+                                    Tuition
+                                  </span>
                                   <p className="text-base font-bold text-text-primary">
                                     {tuitionFormatted}
                                   </p>
                                   {installmentText && (
                                     <p className="text-[10px] text-status-success font-medium flex items-center gap-1 mt-0.5">
-                                      <CreditCard className="h-3 w-3 shrink-0" aria-hidden="true" />
+                                      <CreditCard
+                                        className="h-3 w-3 shrink-0"
+                                        aria-hidden="true"
+                                      />
                                       <span>Installments supported</span>
                                     </p>
                                   )}
                                 </div>
 
-                                <Link href={`/apply?cohort=${cohort.id}&course=${course.id}`}>
+                                <Link
+                                  href={`/apply?cohort=${cohort.id}&course=${course.id}`}
+                                >
                                   <Button variant="primary" size="sm">
                                     <span>Select</span>
-                                    <ArrowRight className="h-3 w-3 ml-1" aria-hidden="true" />
+                                    <ArrowRight
+                                      className="h-3 w-3 ml-1"
+                                      aria-hidden="true"
+                                    />
                                   </Button>
                                 </Link>
                               </div>

@@ -48,6 +48,8 @@ export type AttendanceRosterEntry =
 
 export type AssignmentDraftRequest =
   components["schemas"]["AssignmentDraftRequest"];
+export type UpdateAssignmentRequest =
+  components["schemas"]["UpdateAssignmentRequest"];
 export type AssignmentSubmissionListSuccess =
   components["schemas"]["AssignmentSubmissionListSuccess"];
 export type AssignmentSubmissionRosterEntry =
@@ -95,8 +97,7 @@ export type LabSubmissionSuccess =
 export type SubmitLabRequest = components["schemas"]["SubmitLabRequest"];
 export type LabSubmissionRevision =
   components["schemas"]["LabSubmissionRevision"];
-export type LabSubmissionReview =
-  components["schemas"]["LabSubmissionReview"];
+export type LabSubmissionReview = components["schemas"]["LabSubmissionReview"];
 export type EnrollmentBilling = components["schemas"]["EnrollmentBilling"];
 export type EnrollmentBillingSuccess =
   components["schemas"]["EnrollmentBillingSuccess"];
@@ -154,11 +155,11 @@ export async function listOpenCohorts(params?: {
  * Retrieve a single cohort by its UUID or slug code.
  */
 export async function getCohortById(
-  cohortIdentifier: string
+  cohortIdentifier: string,
 ): Promise<Cohort | null> {
   const result = await listOpenCohorts({ limit: 50 });
   const cohort = result.data.find(
-    (c) => c.id === cohortIdentifier || c.code === cohortIdentifier
+    (c) => c.id === cohortIdentifier || c.code === cohortIdentifier,
   );
   return cohort || null;
 }
@@ -168,11 +169,14 @@ export async function getCohortById(
  * GET /v1/academy/cohorts/{cohortID}/courses
  */
 export async function listOpenCohortCourses(
-  cohortID: string
+  cohortID: string,
 ): Promise<CourseListSuccess> {
-  return apiClient<CourseListSuccess>(`/v1/academy/cohorts/${cohortID}/courses`, {
-    method: "GET",
-  });
+  return apiClient<CourseListSuccess>(
+    `/v1/academy/cohorts/${cohortID}/courses`,
+    {
+      method: "GET",
+    },
+  );
 }
 
 export const listCohorts = listOpenCohorts;
@@ -194,11 +198,11 @@ export async function requestApplicationAccess(email: string): Promise<void> {
  * POST /v1/academy/application-access/confirm
  */
 export async function confirmApplicationAccess(
-  token: string
+  token: string,
 ): Promise<ApplicantSessionSuccess> {
   return apiClient<ApplicantSessionSuccess>(
     "/v1/academy/application-access/confirm",
-    { method: "POST", body: { token } }
+    { method: "POST", body: { token } },
   );
 }
 
@@ -222,12 +226,15 @@ export async function logoutApplicationAccess(): Promise<void> {
  */
 export async function startOrResumeApplication(
   cohortId: string,
-  courseId: string
+  courseId: string,
 ): Promise<ApplicationProgressSuccess> {
-  return apiClient<ApplicationProgressSuccess>("/v1/academy/applications/start", {
-    method: "POST",
-    body: { cohortId, courseId },
-  });
+  return apiClient<ApplicationProgressSuccess>(
+    "/v1/academy/applications/start",
+    {
+      method: "POST",
+      body: { cohortId, courseId },
+    },
+  );
 }
 
 /**
@@ -235,14 +242,14 @@ export async function startOrResumeApplication(
  * GET /v1/academy/applications/progress
  */
 export async function getApplicationProgress(
-  courseId: string
+  courseId: string,
 ): Promise<ApplicationProgressSuccess> {
   return apiClient<ApplicationProgressSuccess>(
     "/v1/academy/applications/progress",
     {
       method: "GET",
       searchParams: { courseId },
-    }
+    },
   );
 }
 
@@ -252,14 +259,14 @@ export async function getApplicationProgress(
  */
 export async function saveApplicationDraft(
   applicationId: string,
-  profile: ApplicationProfileInput
+  profile: ApplicationProfileInput,
 ): Promise<ApplicationProgressSuccess> {
   return apiClient<ApplicationProgressSuccess>(
     `/v1/academy/applications/${applicationId}/draft`,
     {
       method: "PUT",
       body: profile,
-    }
+    },
   );
 }
 
@@ -269,14 +276,14 @@ export async function saveApplicationDraft(
  */
 export async function submitApplicationForPayment(
   applicationId: string,
-  paymentPlan: "full" | "installments" = "full"
+  paymentPlan: "full" | "installments" = "full",
 ): Promise<ApplicationSubmissionSuccess> {
   return apiClient<ApplicationSubmissionSuccess>(
     `/v1/academy/applications/${applicationId}/submit`,
     {
       method: "POST",
       body: { paymentPlan },
-    }
+    },
   );
 }
 
@@ -285,13 +292,13 @@ export async function submitApplicationForPayment(
  * POST /v1/academy/applications/{applicationID}/renew
  */
 export async function renewApplicationReservation(
-  applicationId: string
+  applicationId: string,
 ): Promise<ApplicationSubmissionSuccess> {
   return apiClient<ApplicationSubmissionSuccess>(
     `/v1/academy/applications/${applicationId}/renew`,
     {
       method: "POST",
-    }
+    },
   );
 }
 
@@ -300,13 +307,13 @@ export async function renewApplicationReservation(
  * POST /v1/academy/applications/{applicationID}/checkout
  */
 export async function initializeEnrollmentCheckout(
-  applicationId: string
+  applicationId: string,
 ): Promise<CheckoutSuccess> {
   return apiClient<CheckoutSuccess>(
     `/v1/academy/applications/${applicationId}/checkout`,
     {
       method: "POST",
-    }
+    },
   );
 }
 
@@ -325,13 +332,13 @@ export async function listMyEnrollments(): Promise<LearnerEnrollmentListSuccess>
  * GET /v1/academy/courses/{courseID}/curriculum
  */
 export async function getPublishedCourseCurriculum(
-  courseId: string
+  courseId: string,
 ): Promise<CurriculumContentSuccess> {
   return apiClient<CurriculumContentSuccess>(
     `/v1/academy/courses/${courseId}/curriculum`,
     {
       method: "GET",
-    }
+    },
   );
 }
 
@@ -341,14 +348,14 @@ export async function getPublishedCourseCurriculum(
  */
 export async function listCourseClassSessions(
   courseId: string,
-  params?: { limit?: number; offset?: number }
+  params?: { limit?: number; offset?: number },
 ): Promise<ClassSessionListSuccess> {
   return apiClient<ClassSessionListSuccess>(
     `/v1/academy/courses/${courseId}/sessions`,
     {
       method: "GET",
       searchParams: params,
-    }
+    },
   );
 }
 
@@ -357,13 +364,13 @@ export async function listCourseClassSessions(
  * GET /v1/academy/sessions/{sessionID}
  */
 export async function getClassSession(
-  sessionId: string
+  sessionId: string,
 ): Promise<components["schemas"]["ClassSessionSuccess"]> {
   return apiClient<components["schemas"]["ClassSessionSuccess"]>(
     `/v1/academy/sessions/${sessionId}`,
     {
       method: "GET",
-    }
+    },
   );
 }
 
@@ -372,13 +379,13 @@ export async function getClassSession(
  * POST /v1/academy/sessions/{sessionID}/join
  */
 export async function joinClassSession(
-  sessionId: string
+  sessionId: string,
 ): Promise<JoinClassSessionSuccess> {
   return apiClient<JoinClassSessionSuccess>(
     `/v1/academy/sessions/${sessionId}/join`,
     {
       method: "POST",
-    }
+    },
   );
 }
 
@@ -388,14 +395,14 @@ export async function joinClassSession(
  */
 export async function getMyAttendanceHistory(
   courseId: string,
-  params?: { limit?: number; offset?: number }
+  params?: { limit?: number; offset?: number },
 ): Promise<AttendanceHistorySuccess> {
   return apiClient<AttendanceHistorySuccess>(
     `/v1/academy/courses/${courseId}/attendance/me`,
     {
       method: "GET",
       searchParams: params,
-    }
+    },
   );
 }
 
@@ -405,14 +412,14 @@ export async function getMyAttendanceHistory(
  */
 export async function listCourseAssignments(
   courseId: string,
-  params?: { limit?: number; offset?: number }
+  params?: { limit?: number; offset?: number },
 ): Promise<AssignmentListSuccess> {
   return apiClient<AssignmentListSuccess>(
     `/v1/academy/courses/${courseId}/assignments`,
     {
       method: "GET",
       searchParams: params,
-    }
+    },
   );
 }
 
@@ -421,13 +428,13 @@ export async function listCourseAssignments(
  * GET /v1/academy/assignments/{assignmentID}
  */
 export async function getAssignment(
-  assignmentId: string
+  assignmentId: string,
 ): Promise<components["schemas"]["AssignmentSuccess"]> {
   return apiClient<components["schemas"]["AssignmentSuccess"]>(
     `/v1/academy/assignments/${assignmentId}`,
     {
       method: "GET",
-    }
+    },
   );
 }
 
@@ -436,13 +443,13 @@ export async function getAssignment(
  * GET /v1/academy/assignments/{assignmentID}/submissions/me
  */
 export async function getMyAssignmentSubmission(
-  assignmentId: string
+  assignmentId: string,
 ): Promise<AssignmentSubmissionSuccess> {
   return apiClient<AssignmentSubmissionSuccess>(
     `/v1/academy/assignments/${assignmentId}/submissions/me`,
     {
       method: "GET",
-    }
+    },
   );
 }
 
@@ -452,14 +459,14 @@ export async function getMyAssignmentSubmission(
  */
 export async function submitAssignment(
   assignmentId: string,
-  input: SubmitAssignmentRequest
+  input: SubmitAssignmentRequest,
 ): Promise<AssignmentSubmissionSuccess> {
   return apiClient<AssignmentSubmissionSuccess>(
     `/v1/academy/assignments/${assignmentId}/submissions`,
     {
       method: "POST",
       body: input,
-    }
+    },
   );
 }
 
@@ -469,7 +476,7 @@ export async function submitAssignment(
  */
 export async function listCourseLabs(
   courseId: string,
-  params?: { limit?: number; offset?: number }
+  params?: { limit?: number; offset?: number },
 ): Promise<LabListSuccess> {
   return apiClient<LabListSuccess>(`/v1/academy/courses/${courseId}/labs`, {
     method: "GET",
@@ -492,13 +499,13 @@ export async function getLab(labId: string): Promise<LabSuccess> {
  * GET /v1/academy/labs/{labID}/submissions/me
  */
 export async function getMyLabSubmission(
-  labId: string
+  labId: string,
 ): Promise<LabSubmissionSuccess> {
   return apiClient<LabSubmissionSuccess>(
     `/v1/academy/labs/${labId}/submissions/me`,
     {
       method: "GET",
-    }
+    },
   );
 }
 
@@ -508,14 +515,14 @@ export async function getMyLabSubmission(
  */
 export async function submitLabFix(
   labId: string,
-  input: SubmitLabRequest
+  input: SubmitLabRequest,
 ): Promise<LabSubmissionSuccess> {
   return apiClient<LabSubmissionSuccess>(
     `/v1/academy/labs/${labId}/submissions`,
     {
       method: "POST",
       body: input,
-    }
+    },
   );
 }
 
@@ -524,13 +531,13 @@ export async function submitLabFix(
  * GET /v1/academy/enrollments/{enrollmentID}/billing
  */
 export async function getEnrollmentBilling(
-  enrollmentId: string
+  enrollmentId: string,
 ): Promise<EnrollmentBillingSuccess> {
   return apiClient<EnrollmentBillingSuccess>(
     `/v1/academy/enrollments/${enrollmentId}/billing`,
     {
       method: "GET",
-    }
+    },
   );
 }
 
@@ -539,13 +546,13 @@ export async function getEnrollmentBilling(
  * POST /v1/academy/enrollments/{enrollmentID}/installment-checkout
  */
 export async function initializeInstallmentCheckout(
-  enrollmentId: string
+  enrollmentId: string,
 ): Promise<CheckoutSuccess> {
   return apiClient<CheckoutSuccess>(
     `/v1/academy/enrollments/${enrollmentId}/installment-checkout`,
     {
       method: "POST",
-    }
+    },
   );
 }
 
@@ -560,14 +567,14 @@ export async function listDiscussionThreads(
     status?: "open" | "resolved" | "removed";
     limit?: number;
     offset?: number;
-  }
+  },
 ): Promise<DiscussionThreadListSuccess> {
   return apiClient<DiscussionThreadListSuccess>(
     `/v1/academy/courses/${courseId}/discussions`,
     {
       method: "GET",
       searchParams: params,
-    }
+    },
   );
 }
 
@@ -577,14 +584,14 @@ export async function listDiscussionThreads(
  */
 export async function createDiscussionThread(
   courseId: string,
-  input: DiscussionThreadRequest
+  input: DiscussionThreadRequest,
 ): Promise<DiscussionThreadSuccess> {
   return apiClient<DiscussionThreadSuccess>(
     `/v1/academy/courses/${courseId}/discussions`,
     {
       method: "POST",
       body: input,
-    }
+    },
   );
 }
 
@@ -593,13 +600,15 @@ export async function createDiscussionThread(
  * GET /v1/academy/discussions/{threadID}
  */
 export async function getDiscussionThread(
-  threadId: string
+  threadId: string,
+  params?: { limit?: number; offset?: number },
 ): Promise<DiscussionDetailSuccess> {
   return apiClient<DiscussionDetailSuccess>(
     `/v1/academy/discussions/${threadId}`,
     {
       method: "GET",
-    }
+      searchParams: params,
+    },
   );
 }
 
@@ -609,14 +618,14 @@ export async function getDiscussionThread(
  */
 export async function createDiscussionReply(
   threadId: string,
-  input: DiscussionReplyRequest
+  input: DiscussionReplyRequest,
 ): Promise<DiscussionReplySuccess> {
   return apiClient<DiscussionReplySuccess>(
     `/v1/academy/discussions/${threadId}/replies`,
     {
       method: "POST",
       body: input,
-    }
+    },
   );
 }
 
@@ -626,14 +635,14 @@ export async function createDiscussionReply(
  */
 export async function resolveDiscussionThread(
   threadId: string,
-  input: ResolveDiscussionRequest
+  input: ResolveDiscussionRequest,
 ): Promise<DiscussionThreadSuccess> {
   return apiClient<DiscussionThreadSuccess>(
     `/v1/academy/discussions/${threadId}/resolve`,
     {
       method: "POST",
       body: input,
-    }
+    },
   );
 }
 
@@ -644,13 +653,13 @@ export async function resolveDiscussionThread(
 export async function setDiscussionReaction(
   entityType: "thread" | "reply",
   entityId: string,
-  reactionType: "like" | "helpful" | "insightful" | "celebrate"
+  reactionType: "like" | "helpful" | "insightful" | "celebrate",
 ): Promise<DiscussionReactionMutationSuccess> {
   return apiClient<DiscussionReactionMutationSuccess>(
     `/v1/academy/discussion-entities/${entityType}/${entityId}/reactions/${reactionType}`,
     {
       method: "PUT",
-    }
+    },
   );
 }
 
@@ -661,13 +670,13 @@ export async function setDiscussionReaction(
 export async function removeDiscussionReaction(
   entityType: "thread" | "reply",
   entityId: string,
-  reactionType: "like" | "helpful" | "insightful" | "celebrate"
+  reactionType: "like" | "helpful" | "insightful" | "celebrate",
 ): Promise<DiscussionReactionRemovalSuccess> {
   return apiClient<DiscussionReactionRemovalSuccess>(
     `/v1/academy/discussion-entities/${entityType}/${entityId}/reactions/${reactionType}`,
     {
       method: "DELETE",
-    }
+    },
   );
 }
 
@@ -694,7 +703,7 @@ export async function getNotificationUnreadCount(): Promise<NotificationUnreadCo
     "/v1/academy/notifications/unread-count",
     {
       method: "GET",
-    }
+    },
   );
 }
 
@@ -703,13 +712,13 @@ export async function getNotificationUnreadCount(): Promise<NotificationUnreadCo
  * PUT /v1/academy/notifications/{notificationID}/read
  */
 export async function markNotificationRead(
-  notificationId: string
+  notificationId: string,
 ): Promise<NotificationSuccess> {
   return apiClient<NotificationSuccess>(
     `/v1/academy/notifications/${notificationId}/read`,
     {
       method: "PUT",
-    }
+    },
   );
 }
 
@@ -722,7 +731,7 @@ export async function markAllNotificationsRead(): Promise<NotificationReadAllSuc
     "/v1/academy/notifications/read-all",
     {
       method: "PUT",
-    }
+    },
   );
 }
 
@@ -732,14 +741,14 @@ export async function markAllNotificationsRead(): Promise<NotificationReadAllSuc
  */
 export async function createCurriculum(
   courseId: string,
-  data?: CreateCurriculumRequest
+  data?: CreateCurriculumRequest,
 ): Promise<CurriculumSuccess> {
   return apiClient<CurriculumSuccess>(
     `/v1/academy/courses/${courseId}/curricula`,
     {
       method: "POST",
       body: data || {},
-    }
+    },
   );
 }
 
@@ -748,13 +757,13 @@ export async function createCurriculum(
  * GET /v1/academy/curricula/{versionID}/content
  */
 export async function getCurriculumContent(
-  versionId: string
+  versionId: string,
 ): Promise<CurriculumContentSuccess> {
   return apiClient<CurriculumContentSuccess>(
     `/v1/academy/curricula/${versionId}/content`,
     {
       method: "GET",
-    }
+    },
   );
 }
 
@@ -764,14 +773,14 @@ export async function getCurriculumContent(
  */
 export async function replaceCurriculumContent(
   versionId: string,
-  data: ReplaceCurriculumContentRequest
+  data: ReplaceCurriculumContentRequest,
 ): Promise<CurriculumContentSuccess> {
   return apiClient<CurriculumContentSuccess>(
     `/v1/academy/curricula/${versionId}/content`,
     {
       method: "PUT",
       body: data,
-    }
+    },
   );
 }
 
@@ -780,13 +789,13 @@ export async function replaceCurriculumContent(
  * POST /v1/academy/curricula/{versionID}/submit
  */
 export async function submitCurriculum(
-  versionId: string
+  versionId: string,
 ): Promise<CurriculumSuccess> {
   return apiClient<CurriculumSuccess>(
     `/v1/academy/curricula/${versionId}/submit`,
     {
       method: "POST",
-    }
+    },
   );
 }
 
@@ -796,14 +805,14 @@ export async function submitCurriculum(
  */
 export async function createClassSession(
   courseId: string,
-  data: CreateClassSessionRequest
+  data: CreateClassSessionRequest,
 ): Promise<{ data: ClassSession }> {
   return apiClient<{ data: ClassSession }>(
     `/v1/academy/courses/${courseId}/sessions`,
     {
       method: "POST",
       body: data,
-    }
+    },
   );
 }
 
@@ -813,14 +822,14 @@ export async function createClassSession(
  */
 export async function rescheduleClassSession(
   sessionId: string,
-  data: RescheduleClassSessionRequest
+  data: RescheduleClassSessionRequest,
 ): Promise<{ data: ClassSession }> {
   return apiClient<{ data: ClassSession }>(
     `/v1/academy/sessions/${sessionId}/reschedule`,
     {
       method: "POST",
       body: data,
-    }
+    },
   );
 }
 
@@ -830,14 +839,14 @@ export async function rescheduleClassSession(
  */
 export async function cancelClassSession(
   sessionId: string,
-  data: CancelClassSessionRequest
+  data: CancelClassSessionRequest,
 ): Promise<{ data: ClassSession }> {
   return apiClient<{ data: ClassSession }>(
     `/v1/academy/sessions/${sessionId}/cancel`,
     {
       method: "POST",
       body: data,
-    }
+    },
   );
 }
 
@@ -847,14 +856,14 @@ export async function cancelClassSession(
  */
 export async function publishSessionRecording(
   sessionId: string,
-  data: PublishSessionRecordingRequest
+  data: PublishSessionRecordingRequest,
 ): Promise<{ data: SessionRecording }> {
   return apiClient<{ data: SessionRecording }>(
     `/v1/academy/sessions/${sessionId}/recordings`,
     {
       method: "POST",
       body: data,
-    }
+    },
   );
 }
 
@@ -863,13 +872,13 @@ export async function publishSessionRecording(
  * GET /v1/academy/sessions/{sessionID}/attendance
  */
 export async function listClassSessionAttendance(
-  sessionId: string
+  sessionId: string,
 ): Promise<AttendanceRosterSuccess> {
   return apiClient<AttendanceRosterSuccess>(
     `/v1/academy/sessions/${sessionId}/attendance`,
     {
       method: "GET",
-    }
+    },
   );
 }
 
@@ -880,14 +889,14 @@ export async function listClassSessionAttendance(
 export async function createAssignment(
   courseId: string,
   weekId: string,
-  data: AssignmentDraftRequest
+  data: AssignmentDraftRequest,
 ): Promise<{ data: Assignment }> {
   return apiClient<{ data: Assignment }>(
     `/v1/academy/courses/${courseId}/weeks/${weekId}/assignments`,
     {
       method: "POST",
       body: data,
-    }
+    },
   );
 }
 
@@ -897,14 +906,14 @@ export async function createAssignment(
  */
 export async function updateAssignment(
   assignmentId: string,
-  data: AssignmentDraftRequest
+  data: UpdateAssignmentRequest,
 ): Promise<{ data: Assignment }> {
   return apiClient<{ data: Assignment }>(
     `/v1/academy/assignments/${assignmentId}`,
     {
       method: "PUT",
       body: data,
-    }
+    },
   );
 }
 
@@ -913,13 +922,15 @@ export async function updateAssignment(
  * GET /v1/academy/assignments/{assignmentID}/submissions
  */
 export async function listAssignmentSubmissions(
-  assignmentId: string
+  assignmentId: string,
+  params?: { limit?: number; offset?: number },
 ): Promise<AssignmentSubmissionListSuccess> {
   return apiClient<AssignmentSubmissionListSuccess>(
     `/v1/academy/assignments/${assignmentId}/submissions`,
     {
       method: "GET",
-    }
+      searchParams: params,
+    },
   );
 }
 
@@ -929,14 +940,14 @@ export async function listAssignmentSubmissions(
  */
 export async function gradeAssignmentSubmission(
   submissionId: string,
-  data: GradeAssignmentRequest
+  data: GradeAssignmentRequest,
 ): Promise<AssignmentGradeSuccess> {
   return apiClient<AssignmentGradeSuccess>(
     `/v1/academy/assignment-submissions/${submissionId}/grades`,
     {
       method: "POST",
       body: data,
-    }
+    },
   );
 }
 
@@ -945,13 +956,15 @@ export async function gradeAssignmentSubmission(
  * GET /v1/academy/labs/{labID}/submissions
  */
 export async function listLabSubmissions(
-  labId: string
+  labId: string,
+  params?: { limit?: number; offset?: number },
 ): Promise<LabSubmissionListSuccess> {
   return apiClient<LabSubmissionListSuccess>(
     `/v1/academy/labs/${labId}/submissions`,
     {
       method: "GET",
-    }
+      searchParams: params,
+    },
   );
 }
 
@@ -961,14 +974,14 @@ export async function listLabSubmissions(
  */
 export async function reviewLabSubmission(
   submissionId: string,
-  data: ReviewLabRequest
+  data: ReviewLabRequest,
 ): Promise<LabReviewSuccess> {
   return apiClient<LabReviewSuccess>(
     `/v1/academy/lab-submissions/${submissionId}/reviews`,
     {
       method: "POST",
       body: data,
-    }
+    },
   );
 }
 
@@ -978,19 +991,105 @@ export async function reviewLabSubmission(
  */
 export async function selectLabWinner(
   submissionId: string,
-  data: SelectLabWinnerRequest
+  data: SelectLabWinnerRequest,
 ): Promise<LabWinnerSuccess> {
   return apiClient<LabWinnerSuccess>(
     `/v1/academy/lab-submissions/${submissionId}/winner`,
     {
       method: "POST",
       body: data,
-    }
+    },
   );
 }
 
+// Public discovery and learner account endpoints use the generated contract.
+export const listPublicLabs = (params?: { limit?: number; offset?: number }) =>
+  apiClient<components["schemas"]["PublicLabListSuccess"]>("/v1/academy/labs", {
+    searchParams: params,
+  });
+export const getPublicLab = (id: string) =>
+  apiClient<components["schemas"]["PublicLabDetailSuccess"]>(
+    `/v1/academy/labs/${encodeURIComponent(id)}`,
+  );
+export const listPublicAlumni = (params?: {
+  limit?: number;
+  offset?: number;
+}) =>
+  apiClient<components["schemas"]["AlumniListSuccess"]>("/v1/academy/alumni", {
+    searchParams: params,
+  });
+export const getPublicAlumni = (slug: string) =>
+  apiClient<components["schemas"]["AlumniSuccess"]>(
+    `/v1/academy/alumni/${encodeURIComponent(slug)}`,
+  );
+export const getNotificationPreferences = () =>
+  apiClient<components["schemas"]["NotificationPreferencesSuccess"]>(
+    "/v1/academy/notification-preferences",
+  );
+export const replaceNotificationPreferences = (
+  body: components["schemas"]["ReplaceNotificationPreferencesRequest"],
+) =>
+  apiClient<components["schemas"]["NotificationPreferencesSuccess"]>(
+    "/v1/academy/notification-preferences",
+    { method: "PUT", body },
+  );
+export const getMyCapstone = (id: string) =>
+  apiClient<components["schemas"]["CapstoneSuccess"]>(
+    `/v1/academy/enrollments/${id}/capstone`,
+  );
+export const saveCapstoneDraft = (
+  id: string,
+  body: components["schemas"]["SaveCapstoneRequest"],
+) =>
+  apiClient<components["schemas"]["CapstoneSuccess"]>(
+    `/v1/academy/enrollments/${id}/capstone`,
+    { method: "PUT", body },
+  );
+export const submitCapstoneRevision = (
+  id: string,
+  body: components["schemas"]["CapstoneMutationRequest"],
+) =>
+  apiClient<components["schemas"]["CapstoneSuccess"]>(
+    `/v1/academy/enrollments/${id}/capstone/submit`,
+    { method: "POST", body },
+  );
 
+export const createLab = (
+  courseId: string,
+  body: components["schemas"]["LabDraftRequest"],
+) =>
+  apiClient<LabSuccess>(`/v1/academy/courses/${courseId}/labs`, {
+    method: "POST",
+    body,
+  });
+export const updateLab = (
+  id: string,
+  body: components["schemas"]["UpdateLabRequest"],
+) => apiClient<LabSuccess>(`/v1/academy/labs/${id}`, { method: "PUT", body });
+export const publishLab = (id: string) =>
+  apiClient<LabSuccess>(`/v1/academy/labs/${id}/publish`, { method: "POST" });
+export const archiveLab = (id: string) =>
+  apiClient<LabSuccess>(`/v1/academy/labs/${id}/archive`, { method: "POST" });
+export const getTeachingCourseReport = (id: string) =>
+  apiClient<components["schemas"]["CourseAdministrationReportSuccess"]>(
+    `/v1/admin/academy/reports/courses/${id}`,
+  );
+export const listTeachingLearnerReports = (
+  id: string,
+  params?: { limit?: number; offset?: number },
+) =>
+  apiClient<components["schemas"]["EnrollmentAdministrationReportListSuccess"]>(
+    `/v1/admin/academy/reports/courses/${id}/enrollments`,
+    { searchParams: params },
+  );
 
+export async function listTeachingCohorts(params?: { limit?: number; offset?: number }): Promise<CohortListSuccess> {
+  return apiClient<CohortListSuccess>("/v1/academy/teaching/cohorts", { method: "GET", searchParams: params });
+}
+export async function listTeachingCourses(cohortId: string, params?: { limit?: number; offset?: number }): Promise<CourseListSuccess> {
+  return apiClient<CourseListSuccess>(`/v1/academy/teaching/cohorts/${cohortId}/courses`, { method: "GET", searchParams: params });
+}
 
-
-
+export async function listCourseCurricula(courseId: string, params?: { limit?: number; offset?: number }): Promise<components["schemas"]["CurriculumListSuccess"]> {
+  return apiClient<components["schemas"]["CurriculumListSuccess"]>(`/v1/academy/courses/${courseId}/curricula`, { method: "GET", searchParams: params });
+}

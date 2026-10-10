@@ -21,7 +21,7 @@ function renderWithClient(ui: React.ReactElement) {
     },
   });
   return render(
-    <QueryClientProvider client={queryClient}>{ui}</QueryClientProvider>
+    <QueryClientProvider client={queryClient}>{ui}</QueryClientProvider>,
   );
 }
 
@@ -45,7 +45,8 @@ describe("LearnerAssignmentsPage", () => {
       leadInstructorAssignmentId: "inst-1",
       code: "DIST-SYS-101",
       name: "Distributed Systems Engineering",
-      description: "Master raft consensus, multi-region database topology, and gRPC.",
+      description:
+        "Master raft consensus, multi-region database topology, and gRPC.",
       tuitionAmountMinor: 100000000,
       currency: "NGN",
       installmentTerms: null,
@@ -77,7 +78,8 @@ describe("LearnerAssignmentsPage", () => {
       curriculumWeekId: "week-1",
       position: 1,
       title: "Raft Leader Election Implementation",
-      instructions: "Implement RequestVote RPCs and heartbeat election timers in Go.",
+      instructions:
+        "Implement RequestVote RPCs and heartbeat election timers in Go.",
       opensAt: "2026-10-01T00:00:00Z",
       dueAt: "2026-10-20T23:59:59Z",
       maximumScore: 100,
@@ -104,6 +106,8 @@ describe("LearnerAssignmentsPage", () => {
       sessionId: "s1",
       isLoading: false,
       isAuthenticated: true,
+      mustChangePassword: false,
+      changeFirstLoginPassword: vi.fn(),
       login: vi.fn(),
       logout: vi.fn(),
       refetchUser: vi.fn(),
@@ -125,16 +129,16 @@ describe("LearnerAssignmentsPage", () => {
     renderWithClient(<LearnerAssignmentsPage />);
 
     expect(
-      await screen.findByText("Course Assignments & Projects")
+      await screen.findByRole("heading", { name: "Assignments." }),
     ).toBeInTheDocument();
     expect(
-      await screen.findByText("Raft Leader Election Implementation")
+      await screen.findByText("Raft Leader Election Implementation"),
     ).toBeInTheDocument();
     expect(screen.getByText("Assignment #1")).toBeInTheDocument();
     expect(screen.getByText("Repo Required")).toBeInTheDocument();
   });
 
-  it("opens submit dialog and submits assignment with repository url", async () => {
+  it("opens assignment detail and submits assignment with repository url", async () => {
     vi.spyOn(authHook, "useAuth").mockReturnValue({
       user: {
         id: "u1",
@@ -146,6 +150,8 @@ describe("LearnerAssignmentsPage", () => {
       sessionId: "s1",
       isLoading: false,
       isAuthenticated: true,
+      mustChangePassword: false,
+      changeFirstLoginPassword: vi.fn(),
       login: vi.fn(),
       logout: vi.fn(),
       refetchUser: vi.fn(),
@@ -164,40 +170,52 @@ describe("LearnerAssignmentsPage", () => {
       data: undefined as unknown as academyApi.AssignmentSubmission,
     });
 
-    const submitSpy = vi.spyOn(academyApi, "submitAssignment").mockResolvedValue({
-      data: {
-        id: "sub-1",
-        assignmentId: "asg-1",
-        status: "pending",
-        currentRevisionId: "rev-1",
-        currentGradeId: null,
-        revisionCount: 1,
-        submittedAt: "2026-10-10T12:00:00Z",
-        updatedAt: "2026-10-10T12:00:00Z",
-        revisions: [],
-        grades: [],
-      },
-    });
+    const submitSpy = vi
+      .spyOn(academyApi, "submitAssignment")
+      .mockResolvedValue({
+        data: {
+          id: "sub-1",
+          assignmentId: "asg-1",
+          status: "pending",
+          currentRevisionId: "rev-1",
+          currentGradeId: null,
+          revisionCount: 1,
+          submittedAt: "2026-10-10T12:00:00Z",
+          updatedAt: "2026-10-10T12:00:00Z",
+          revisions: [],
+          grades: [],
+        },
+      });
 
     renderWithClient(<LearnerAssignmentsPage />);
 
-    const submitBtn = await screen.findByRole("button", { name: /Submit Assignment/i });
+    const submitBtn = await screen.findByRole("button", {
+      name: /Submit Assignment/i,
+    });
     fireEvent.click(submitBtn);
 
     // Dialog should open
-    expect(await screen.findByRole("dialog")).toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", { name: "Your submission" }),
+    ).toBeInTheDocument();
 
     const repoInput = screen.getByLabelText(/Git Repository HTTPS URL/i);
-    const notesInput = screen.getByLabelText(/Notes & Implementation Comments/i);
+    const notesInput = screen.getByLabelText(
+      /Notes & Implementation Comments/i,
+    );
 
     fireEvent.change(repoInput, {
       target: { value: "https://github.com/student/raft-election" },
     });
     fireEvent.change(notesInput, {
-      target: { value: "Implemented leader election with randomized election timers" },
+      target: {
+        value: "Implemented leader election with randomized election timers",
+      },
     });
 
-    const dialogSubmitBtn = screen.getByRole("button", { name: /Submit Revision/i });
+    const dialogSubmitBtn = screen.getByRole("button", {
+      name: /Submit Revision/i,
+    });
     fireEvent.click(dialogSubmitBtn);
 
     await waitFor(() => {
@@ -209,7 +227,7 @@ describe("LearnerAssignmentsPage", () => {
     });
 
     expect(
-      await screen.findByText("Assignment Submitted Successfully!")
+      await screen.findByText("Assignment Submitted Successfully!"),
     ).toBeInTheDocument();
   });
 
@@ -225,6 +243,8 @@ describe("LearnerAssignmentsPage", () => {
       sessionId: "s1",
       isLoading: false,
       isAuthenticated: true,
+      mustChangePassword: false,
+      changeFirstLoginPassword: vi.fn(),
       login: vi.fn(),
       logout: vi.fn(),
       refetchUser: vi.fn(),
@@ -237,7 +257,7 @@ describe("LearnerAssignmentsPage", () => {
     renderWithClient(<LearnerAssignmentsPage />);
 
     expect(
-      await screen.findByText("No Course Enrollments Found")
+      await screen.findByText("No Course Enrollments Found"),
     ).toBeInTheDocument();
   });
 });
