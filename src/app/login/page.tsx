@@ -237,6 +237,14 @@ function LoginForm() {
             </div>
           )}
 
+          {!isInstructorLogin && (
+            <Link
+              href="/password-setup"
+              className="block rounded-control text-xs font-medium text-action-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+            >
+              First course? Request your password setup link
+            </Link>
+          )}
           <Button
             type="submit"
             variant="primary"

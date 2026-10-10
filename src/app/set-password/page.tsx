@@ -1,8 +1,9 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useInvitationLink } from "@/lib/auth/invitation-link";
 import { confirmPasswordSetup } from "@/lib/api/auth";
 import { Button } from "@/components/ui/button";
 import { Field, Label, Input } from "@/components/ui/field";
@@ -17,23 +18,9 @@ import {
   ArrowRight,
 } from "lucide-react";
 
-const emptySubscribe = () => () => {};
-
 export default function SetPasswordPage() {
   const router = useRouter();
-  const isMounted = React.useSyncExternalStore(
-    emptySubscribe,
-    () => true,
-    () => false
-  );
-
-  const [token] = useState<string | null>(() => {
-    if (typeof window === "undefined") return null;
-    const hash = window.location.hash.startsWith("#")
-      ? window.location.hash.substring(1)
-      : window.location.hash;
-    return new URLSearchParams(hash).get("token");
-  });
+  const { token, ready: isMounted, clearToken } = useInvitationLink();
 
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -44,24 +31,18 @@ export default function SetPasswordPage() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isSuccess, setIsSuccess] = useState(false);
 
-  // Scrub hash fragment from address bar for security once mounted
-  useEffect(() => {
-    if (token && typeof window !== "undefined") {
-      window.history.replaceState(null, "", window.location.pathname);
-    }
-  }, [token]);
-
-  // Password requirements calculation
-  const hasMinLength = password.length >= 15;
-  const hasMixedCase = /[a-z]/.test(password) && /[A-Z]/.test(password);
-  const hasNumberOrSymbol = /[0-9!@#$%^&*()_+\-=[\]{};':"\\|,.<>/?]/.test(password);
+  const passwordLength = Array.from(password).length;
+  const hasMinLength = passwordLength >= 15 && passwordLength <= 1024;
   const passwordsMatch = password.length > 0 && password === confirmPassword;
-  const isValid = hasMinLength && hasMixedCase && hasNumberOrSymbol && passwordsMatch;
+  const isValid = hasMinLength && passwordsMatch;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSubmitting) return;
     if (!token) {
-      setErrorMessage("No setup token found. Please use the secure link sent to your email.");
+      setErrorMessage(
+        "No setup token found. Please use the secure link sent to your email.",
+      );
       return;
     }
     if (!isValid) {
@@ -78,8 +59,14 @@ export default function SetPasswordPage() {
         newPassword: password,
       });
       setIsSuccess(true);
+      clearToken();
+      setPassword("");
+      setConfirmPassword("");
     } catch (err) {
-      const msg = err instanceof Error ? err.message : "Failed to set up password. The link may have expired.";
+      const msg =
+        err instanceof Error
+          ? err.message
+          : "Failed to set up password. The link may have expired.";
       setErrorMessage(msg);
     } finally {
       setIsSubmitting(false);
@@ -109,9 +96,15 @@ export default function SetPasswordPage() {
             Missing Password Setup Link
           </h1>
           <p className="mt-3 text-sm text-text-secondary leading-relaxed">
-            This page requires a one-time activation link sent to your email after your application enrollment was confirmed.
+            This page requires a one-time activation link sent to your email
+            after your application enrollment was confirmed.
           </p>
           <div className="mt-6 space-y-3">
+            <Link href="/password-setup" className="block w-full">
+              <Button variant="secondary" className="w-full">
+                Request a new setup link
+              </Button>
+            </Link>
             <Link href="/login" className="block w-full">
               <Button variant="primary" className="w-full">
                 Sign in with existing password
@@ -137,20 +130,21 @@ export default function SetPasswordPage() {
             <CheckCircle2 className="h-8 w-8" aria-hidden="true" />
           </div>
           <StatusBadge status="success" size="md" className="mb-3">
-            Account Activated
+            Password ready
           </StatusBadge>
           <h1 className="text-2xl font-bold tracking-tight text-text-primary">
             Password Set Successfully
           </h1>
           <p className="mt-3 text-sm text-text-secondary leading-relaxed">
-            Your learner credentials are confirmed. You can now sign in to access your course syllabus, schedule, and live discussions.
+            Your learner credentials are confirmed. You can now sign in to
+            access your course syllabus, schedule, and live discussions.
           </p>
           <div className="mt-8">
             <Button
               variant="primary"
               size="lg"
               className="w-full gap-2"
-              onClick={() => router.push("/login")}
+              onClick={() => router.push("/login?redirect=%2Flearn")}
             >
               <span>Continue to Sign In</span>
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
@@ -188,7 +182,10 @@ export default function SetPasswordPage() {
             role="alert"
             className="mb-6 flex items-start gap-3 rounded-control border border-status-danger/30 bg-status-danger/10 p-3.5 text-sm text-status-danger"
           >
-            <AlertCircle className="h-5 w-5 shrink-0 mt-0.5" aria-hidden="true" />
+            <AlertCircle
+              className="h-5 w-5 shrink-0 mt-0.5"
+              aria-hidden="true"
+            />
             <div>
               <p className="font-medium">Setup failed</p>
               <p className="text-xs mt-0.5 opacity-90">{errorMessage}</p>
@@ -242,7 +239,9 @@ export default function SetPasswordPage() {
                 type="button"
                 onClick={() => setShowConfirmPassword(!showConfirmPassword)}
                 className="absolute right-3 top-1/2 -translate-y-1/2 text-text-muted hover:text-text-primary focus-visible:outline-none"
-                aria-label={showConfirmPassword ? "Hide password" : "Show password"}
+                aria-label={
+                  showConfirmPassword ? "Hide password" : "Show password"
+                }
               >
                 {showConfirmPassword ? (
                   <EyeOff className="h-4 w-4" aria-hidden="true" />
@@ -261,45 +260,35 @@ export default function SetPasswordPage() {
             <ul className="space-y-1.5 text-text-secondary">
               <li className="flex items-center gap-2">
                 <span
-                  className={hasMinLength ? "text-status-success" : "text-text-muted"}
+                  className={
+                    hasMinLength ? "text-status-success" : "text-text-muted"
+                  }
                   aria-hidden="true"
                 >
                   {hasMinLength ? "✓" : "○"}
                 </span>
-                <span className={hasMinLength ? "text-text-primary font-medium" : ""}>
-                  Minimum 15 characters
-                </span>
-              </li>
-              <li className="flex items-center gap-2">
                 <span
-                  className={hasMixedCase ? "text-status-success" : "text-text-muted"}
-                  aria-hidden="true"
+                  className={
+                    hasMinLength ? "text-text-primary font-medium" : ""
+                  }
                 >
-                  {hasMixedCase ? "✓" : "○"}
-                </span>
-                <span className={hasMixedCase ? "text-text-primary font-medium" : ""}>
-                  Uppercase and lowercase letters
+                  Between 15 and 1,024 characters
                 </span>
               </li>
               <li className="flex items-center gap-2">
                 <span
-                  className={hasNumberOrSymbol ? "text-status-success" : "text-text-muted"}
-                  aria-hidden="true"
-                >
-                  {hasNumberOrSymbol ? "✓" : "○"}
-                </span>
-                <span className={hasNumberOrSymbol ? "text-text-primary font-medium" : ""}>
-                  At least one number or symbol
-                </span>
-              </li>
-              <li className="flex items-center gap-2">
-                <span
-                  className={passwordsMatch ? "text-status-success" : "text-text-muted"}
+                  className={
+                    passwordsMatch ? "text-status-success" : "text-text-muted"
+                  }
                   aria-hidden="true"
                 >
                   {passwordsMatch ? "✓" : "○"}
                 </span>
-                <span className={passwordsMatch ? "text-text-primary font-medium" : ""}>
+                <span
+                  className={
+                    passwordsMatch ? "text-text-primary font-medium" : ""
+                  }
+                >
                   Passwords match
                 </span>
               </li>

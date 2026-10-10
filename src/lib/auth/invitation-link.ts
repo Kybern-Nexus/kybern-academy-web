@@ -27,7 +27,9 @@ function createInvitationLinkStore() {
         url.pathname + url.search + url.hash,
       );
     }
-    publish(raw?.trim() || null);
+    // A queued hashchange may arrive after replaceState scrubbed the link.
+    // Keep the captured action until replacement or explicit success cleanup.
+    if (raw !== null || !snapshot.ready) publish(raw?.trim() || null);
   };
   return {
     getSnapshot: () => snapshot,
