@@ -1,4 +1,5 @@
 "use client";
+import { AccountName } from "@/components/account/account-name";
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -170,7 +171,10 @@ export default function Layout({ children }: { children: React.ReactNode }) {
           <div className="mt-7">
             <div className="flex justify-between items-center px-3">
               <p className="academy-eyebrow text-text-muted">Your learning</p>
-              <Link href="/learn/courses" className="text-xs font-medium text-text-accent hover:underline">
+              <Link
+                href="/learn/courses"
+                className="text-xs font-medium text-text-accent hover:underline"
+              >
                 All weeks
               </Link>
             </div>
@@ -205,7 +209,9 @@ export default function Layout({ children }: { children: React.ReactNode }) {
               {email.slice(0, 2).toUpperCase()}
             </span>
             <span className="min-w-0">
-              <b className="block truncate text-sm font-semibold">{email}</b>
+              <b className="block truncate text-sm font-semibold">
+                <AccountName fallback={email} />
+              </b>
               <span className="text-xs text-text-muted">
                 {enrollment?.cohort.code ?? "Learner account"}
               </span>
@@ -246,10 +252,10 @@ export default function Layout({ children }: { children: React.ReactNode }) {
             {[
               ...workspace,
               ...account,
-              ...((curriculum.data?.data?.weeks ?? []).map((w) => ({
+              ...(curriculum.data?.data?.weeks ?? []).map((w) => ({
                 name: `Week ${w.position} · ${w.title}`,
                 href: `/learn/courses/${enrollment?.courseId}?week=${w.position}`,
-              }))),
+              })),
             ]
               .filter((item) =>
                 item.name.toLowerCase().includes(search.toLowerCase()),

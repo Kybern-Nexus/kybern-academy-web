@@ -1,4 +1,5 @@
 "use client";
+import { AccountName } from "@/components/account/account-name";
 import { useEffect, useState, Suspense } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -24,10 +25,22 @@ export default function Layout({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (!auth.isLoading && !auth.isAuthenticated) {
       router.replace(`/login?redirect=${encodeURIComponent(path)}`);
-    } else if (!auth.isLoading && auth.isAuthenticated && auth.mustChangePassword) {
-      router.replace(`/first-login-password?redirect=${encodeURIComponent(path)}`);
+    } else if (
+      !auth.isLoading &&
+      auth.isAuthenticated &&
+      auth.mustChangePassword
+    ) {
+      router.replace(
+        `/first-login-password?redirect=${encodeURIComponent(path)}`,
+      );
     }
-  }, [auth.isLoading, auth.isAuthenticated, auth.mustChangePassword, router, path]);
+  }, [
+    auth.isLoading,
+    auth.isAuthenticated,
+    auth.mustChangePassword,
+    router,
+    path,
+  ]);
   if (auth.isLoading) return <p className="p-8">Loading workspace…</p>;
   if (!auth.isAuthenticated) return null;
   if (auth.mustChangePassword) return null;
@@ -126,7 +139,9 @@ export default function Layout({ children }: { children: React.ReactNode }) {
           </div>
         </div>
         <div className="border-t border-border-default p-4">
-          <p className="truncate text-sm font-semibold">{auth.user?.email}</p>
+          <p className="truncate text-sm font-semibold">
+            <AccountName fallback={auth.user?.email ?? ""} />
+          </p>
           <p className="mt-1 text-xs text-text-muted">Signed-in account</p>
           <button
             className="mt-3 flex items-center gap-2 text-xs font-medium text-text-secondary hover:text-text-primary"
