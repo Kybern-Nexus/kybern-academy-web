@@ -6,6 +6,7 @@ import { notifySessionExpired } from "@/lib/auth/session-event";
 export type HttpMethod = "GET" | "POST" | "PATCH" | "PUT" | "DELETE";
 
 export interface ApiRequestOptions {
+  responseType?: "json" | "blob";
   method?: HttpMethod;
   body?: unknown;
   signal?: AbortSignal;
@@ -31,9 +32,10 @@ function generateRequestId(): string {
  */
 export async function apiClient<T>(
   path: string,
-  options: ApiRequestOptions = {}
+  options: ApiRequestOptions = {},
 ): Promise<T> {
   const {
+    responseType = "json",
     method = "GET",
     body,
     signal,
@@ -83,8 +85,12 @@ export async function apiClient<T>(
 
   let requestBody: BodyInit | undefined;
   if (body !== undefined && body !== null) {
-    headers["Content-Type"] = "application/json";
-    requestBody = JSON.stringify(body);
+    if (typeof FormData !== "undefined" && body instanceof FormData) {
+      requestBody = body; // Browser supplies the multipart boundary.
+    } else {
+      headers["Content-Type"] = "application/json";
+      requestBody = JSON.stringify(body);
+    }
   }
 
   const response = await fetch(fullUrl.toString(), {
@@ -107,6 +113,8 @@ export async function apiClient<T>(
     }
     throw error;
   }
+
+  if (responseType === "blob") return (await response.blob()) as T;
 
   if (response.status === 204 || response.status === 205) {
     return undefined as unknown as T;

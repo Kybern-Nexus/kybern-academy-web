@@ -1,7 +1,12 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useCallback } from "react";
 import Link from "next/link";
+import {
+  AttachmentComposer,
+  type AttachmentState,
+} from "@/components/assignments/attachment-composer";
+import { DocumentPreview } from "@/components/assignments/document-preview";
 import { ErrorState } from "@/components/feedback/error-state";
 import {
   useQuery,
@@ -40,6 +45,14 @@ export default function LearnerAssignmentsPage() {
   const [activeCourseId, setActiveCourseId] = useState<string | null>(null);
   const [selectedAssignment, setSelectedAssignment] =
     useState<Assignment | null>(null);
+  const [attachments, setAttachments] = useState<AttachmentState>({
+    files: [],
+    blocked: false,
+  });
+  const handleAttachments = useCallback(
+    (state: AttachmentState) => setAttachments(state),
+    [],
+  );
   const [repositoryUrl, setRepositoryUrl] = useState("");
   const [comment, setComment] = useState("");
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -118,11 +131,16 @@ export default function LearnerAssignmentsPage() {
       assignmentId: string;
       payload: SubmitAssignmentRequest;
     }) => submitAssignment(assignmentId, payload),
-    onSuccess: () => {
-      setIsSuccessModal(true);
+    onSuccess: (result, variables) => {
+      queryClient.setQueryData(
+        ["assignment", variables.assignmentId, "submission", "me"],
+        result,
+      );
+      if (selectedAssignment?.id === variables.assignmentId)
+        setIsSuccessModal(true);
       setSubmitError(null);
       queryClient.invalidateQueries({
-        queryKey: ["assignment", selectedAssignment?.id, "submission", "me"],
+        queryKey: ["assignment", variables.assignmentId, "submission", "me"],
       });
     },
     onError: (err) => {
@@ -136,6 +154,7 @@ export default function LearnerAssignmentsPage() {
 
   const handleOpenSubmitModal = (assignment: Assignment) => {
     setSelectedAssignment(assignment);
+    setAttachments({ files: [], blocked: false });
     setRepositoryUrl("");
     setComment("");
     setSubmitError(null);
@@ -152,6 +171,19 @@ export default function LearnerAssignmentsPage() {
     e.preventDefault();
     if (!selectedAssignment) return;
 
+    if (attachments.blocked) {
+      setSubmitError(
+        "Wait for uploads to finish, or retry/remove failed documents.",
+      );
+      return;
+    }
+    if (!repositoryUrl.trim() && attachments.files.length === 0) {
+      setSubmitError(
+        "Add a repository link or upload a document before submitting.",
+      );
+      return;
+    }
+
     if (selectedAssignment.repositoryRequired && !repositoryUrl.trim()) {
       setSubmitError("Git repository URL is required for this assignment.");
       return;
@@ -162,7 +194,7 @@ export default function LearnerAssignmentsPage() {
       payload: {
         repositoryUrl: repositoryUrl.trim(),
         comment: comment.trim(),
-        files: [],
+        files: attachments.files,
       },
     });
   };
@@ -225,7 +257,8 @@ export default function LearnerAssignmentsPage() {
   const selectedIndex = assignments.findIndex(
     (a) => a.id === selectedAssignment?.id,
   );
-  const selectedSubmission = submissions[selectedIndex]?.data?.data;
+  const selectedQuery = submissions[selectedIndex];
+  const selectedSubmission = selectedQuery?.data?.data;
   const grade = selectedSubmission?.grades.find(
     (g) => g.id === selectedSubmission.currentGradeId,
   );
@@ -292,6 +325,64 @@ export default function LearnerAssignmentsPage() {
                   {selectedSubmission.status} ·{" "}
                   {formatDate(selectedSubmission.submittedAt)}
                 </p>
+                <div className="mt-4 space-y-3">
+                  {selectedSubmission.revisions
+                    .filter(
+                      (r) => r.id === selectedSubmission.currentRevisionId,
+                    )
+                    .map((r) => (
+                      <div key={r.id} className="space-y-3">
+                        {r.repositoryUrl && (
+                          <a
+                            href={r.repositoryUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="academy-link"
+                          >
+                            Open submitted repository ↗
+                          </a>
+                        )}
+                        {r.comment && (
+                          <p className="whitespace-pre-wrap text-sm text-text-secondary">
+                            {r.comment}
+                          </p>
+                        )}
+                        {r.files.map((file) => (
+                          <DocumentPreview
+                            key={file.id}
+                            file={file}
+                            submissionId={selectedSubmission.id}
+                          />
+                        ))}
+                      </div>
+                    ))}
+                </div>
+                {selectedSubmission.revisions.length > 1 && (
+                  <details className="mt-4 rounded-lg border border-border-default p-3">
+                    <summary className="cursor-pointer text-sm font-semibold">
+                      Previous revisions
+                    </summary>
+                    {selectedSubmission.revisions
+                      .filter(
+                        (r) => r.id !== selectedSubmission.currentRevisionId,
+                      )
+                      .map((r) => (
+                        <div key={r.id} className="mt-4 space-y-3">
+                          <p className="text-xs text-text-muted">
+                            Revision {r.revisionNumber} ·{" "}
+                            {formatDate(r.submittedAt)}
+                          </p>
+                          {r.files.map((file) => (
+                            <DocumentPreview
+                              key={file.id}
+                              file={file}
+                              submissionId={selectedSubmission.id}
+                            />
+                          ))}
+                        </div>
+                      ))}
+                  </details>
+                )}
                 {grade && (
                   <>
                     <p className="mt-3 text-sm font-bold">
@@ -313,7 +404,18 @@ export default function LearnerAssignmentsPage() {
               <p className="mt-1 text-xs leading-relaxed text-text-muted">
                 Submit your work for instructor review.
               </p>
-              {selectedSubmission?.status === "passed" ? (
+              {selectedQuery?.error ? (
+                <div className="mt-4">
+                  <ErrorState
+                    title="Unable to load your submission"
+                    onRetry={() => void selectedQuery.refetch()}
+                  />
+                </div>
+              ) : selectedQuery?.isLoading ? (
+                <p role="status" className="mt-4 text-sm text-text-muted">
+                  Loading your submission…
+                </p>
+              ) : selectedSubmission?.status === "passed" ? (
                 <p className="mt-4 text-sm text-text-sage">
                   This assignment has passed. Further revisions are closed.
                 </p>
@@ -353,10 +455,16 @@ export default function LearnerAssignmentsPage() {
                     />
                   </Field>
                   {selectedAssignment.filesAllowed && (
-                    <p className="rounded-lg bg-surface-soft p-3 text-xs leading-relaxed text-text-muted">
-                      Include supporting files in your repository. File uploads
-                      are not available yet.
-                    </p>
+                    <AttachmentComposer
+                      key={selectedAssignment.id}
+                      assignmentId={selectedAssignment.id}
+                      maximumFiles={selectedAssignment.maximumFiles}
+                      disabled={
+                        submitMutation.isPending ||
+                        selectedAssignment.status !== "open"
+                      }
+                      onChange={handleAttachments}
+                    />
                   )}
                   <Field>
                     <Label htmlFor="assignmentComment">
@@ -379,7 +487,10 @@ export default function LearnerAssignmentsPage() {
                     className="academy-dark-button w-full justify-center"
                     disabled={
                       submitMutation.isPending ||
-                      selectedAssignment.status === "closed"
+                      attachments.blocked ||
+                      activeEnrollment.status !== "active" ||
+                      activeEnrollment.paymentLocked ||
+                      selectedAssignment.status !== "open"
                     }
                     type="submit"
                   >

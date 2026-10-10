@@ -20,7 +20,7 @@ This document tracks the route map and implementation phases for `kybern-academy
 - `/password-reset` — Password recovery flow.
 - `/learn` — Learner overview, enrolled courses, upcoming sessions.
 - `/learn/courses/[courseId]` — Course workspace, syllabus, class recordings, resources.
-- `/learn/assignments` — Assignment briefs, deadlines, submission status.
+- `/learn/assignments` — Assignment briefs, deadlines, private document uploads, previews before/after submission, immutable revision history and submission status.
 - `/learn/discussions` — Course topic discussions and announcements.
 - `/labs` — Shared Break-It Labs catalogue; `/learn/labs` redirects here. Public solutions and authenticated course labs use this entry point.
 - `/learn/notifications` — Activity and system notifications.
