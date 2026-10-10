@@ -58,3 +58,12 @@ Student and instructor names use Identity-owned GET/PUT `/v1/auth/profile`.
 The caller is session-derived; PUT requires CSRF and an expected version.
 Conflicts preserve edits and require an explicit reload/discard. Sign-in email,
 submitted application names and graduation/alumni records are separate.
+
+### Graduation certificate verification
+
+- `/learn/graduation` shows the learner's approved certificate per enrollment
+  and offers its private PDF download.
+- `/verify/[certificateID]` is public and excluded from indexing. It shows only
+  certificate ID, recorded graduate name, course and award date.
+- Certificate identity/name are graduation snapshots; account profile changes
+  and alumni-directory unpublication do not alter the award.

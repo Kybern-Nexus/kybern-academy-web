@@ -26,7 +26,6 @@ import {
 import Link from "next/link";
 import {
   Award,
-  FileBadge2,
   GitBranch,
   Network,
   MonitorPlay,
@@ -37,6 +36,7 @@ import {
   Check,
   Hourglass,
 } from "lucide-react";
+import { GraduationCertificate } from "@/components/academy/graduation-certificate";
 type Capstone = components["schemas"]["Capstone"];
 function Project({ id, capstone }: { id: string; capstone: Capstone | null }) {
   const cache = useQueryClient();
@@ -141,7 +141,9 @@ function Project({ id, capstone }: { id: string; capstone: Capstone | null }) {
                 >
                   <Icon className="h-4 w-4 text-text-accent shrink-0" />
                   <span className="min-w-0 flex-1">
-                    <b className="block text-xs font-semibold truncate">{label}</b>
+                    <b className="block text-xs font-semibold truncate">
+                      {label}
+                    </b>
                     <small className="text-xs text-text-muted">
                       Opens new tab
                     </small>
@@ -186,7 +188,10 @@ function Project({ id, capstone }: { id: string; capstone: Capstone | null }) {
               </>
             )}
             {capstone?.status === "approved" && (
-              <Link href="/alumni" className="academy-outline h-9 text-xs sm:text-sm font-medium">
+              <Link
+                href="/alumni"
+                className="academy-outline h-9 text-xs sm:text-sm font-medium"
+              >
                 Explore alumni →
               </Link>
             )}
@@ -227,8 +232,11 @@ function Project({ id, capstone }: { id: string; capstone: Capstone | null }) {
               {
                 label: "Graduation record",
                 description: "Completion is managed by the Academy",
-                status: "Contact your instructor",
-                done: false,
+                status:
+                  capstone?.status === "approved"
+                    ? "Approved"
+                    : "Awaiting approval",
+                done: capstone?.status === "approved",
               },
             ].map((step, i) => (
               <div className="flex gap-3 pb-4 last:pb-0" key={step.label}>
@@ -355,38 +363,7 @@ function Project({ id, capstone }: { id: string; capstone: Capstone | null }) {
               Explore alumni →
             </Link>
           </section>
-          <section className="academy-card overflow-hidden">
-            <div className="flex items-center gap-2 border-b border-border-default px-4 py-3">
-              <FileBadge2 className="h-4 w-4 text-text-accent" />
-              <div>
-                <h2 className="font-display text-sm font-bold">
-                  Certificate
-                </h2>
-                <p className="text-xs text-text-muted">
-                  A graduation keepsake
-                </p>
-              </div>
-            </div>
-            <div className="p-4 sm:p-5">
-              <div className="relative overflow-hidden rounded-lg border border-action-primary/25 bg-surface-gold p-4 text-center">
-                <div className="absolute -right-5 -top-5 h-16 w-16 rounded-full border border-action-primary/20" />
-                <span className="font-display text-xs font-extrabold tracking-wider">
-                  KYBERN <span className="text-text-accent">ACADEMY</span>
-                </span>
-                <div className="mx-auto my-3 h-px w-12 bg-action-primary" />
-                <FileBadge2 className="mx-auto h-9 w-9 text-text-accent" />
-                <p className="mt-3 text-sm font-semibold">
-                  Certificate issuance unavailable
-                </p>
-                <p className="mt-1 text-xs leading-relaxed text-text-secondary">
-                  Contact your Academy instructor for graduation documentation.
-                </p>
-              </div>
-              <p className="mt-3 text-center text-xs leading-relaxed text-text-muted">
-                Certificate issuance and download are not currently available.
-              </p>
-            </div>
-          </section>
+          <GraduationCertificate key={id} enrollmentId={id} />
         </aside>
       </div>
       <Dialog open={editing} onOpenChange={setEditing}>
@@ -505,7 +482,7 @@ export default function Page() {
   const { isAuthenticated, isLoading: authLoading } = useAuth();
   const router = useRouter();
   useEffect(() => {
-    if (!authLoading && !isAuthenticated) {
+    if (authLoading || !isAuthenticated) {
       router.replace("/login?redirect=/learn/graduation");
     }
   }, [authLoading, isAuthenticated, router]);
@@ -524,9 +501,9 @@ export default function Page() {
         throw error;
       }
     },
-    enabled: !!id,
+    enabled: !!id && isAuthenticated,
   });
-  if (!authLoading && !isAuthenticated) {
+  if (authLoading || !isAuthenticated) {
     return null;
   }
   return (
@@ -545,7 +522,7 @@ export default function Page() {
           void enrollments.refetch();
         }}
       >
-        {enrollments.isSuccess && !enrollment ? (
+        {!enrollment ? (
           <NoEnrollments />
         ) : (
           <>
