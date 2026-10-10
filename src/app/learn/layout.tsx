@@ -1,4 +1,8 @@
 "use client";
+import { useMobileNavigation } from "@/hooks/use-mobile-navigation";
+import { SessionRecovery } from "@/components/feedback/session-recovery";
+import { useRef } from "react";
+import { AccountName } from "@/components/account/account-name";
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -55,6 +59,16 @@ export default function Layout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const auth = useAuth();
   const [open, setOpen] = useState(false);
+  const sidebarRef = useRef<HTMLElement>(null);
+  const backgroundRef = useRef<HTMLDivElement>(null);
+  useMobileNavigation(
+    open,
+    () => setOpen(false),
+    sidebarRef,
+    backgroundRef,
+    1023,
+    `${pathname}:${auth.isAuthenticated}`,
+  );
   const [logoutError, setLogoutError] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [search, setSearch] = useState("");
@@ -68,19 +82,30 @@ export default function Layout({ children }: { children: React.ReactNode }) {
   const unread = useQuery({
     queryKey: ["notifications", "unread-count"],
     queryFn: getNotificationUnreadCount,
-    enabled: auth.isAuthenticated,
+    enabled: auth.isAuthenticated && !auth.mustChangePassword,
     staleTime: 30000,
   });
   const curriculum = useQuery({
     queryKey: ["course", enrollment?.courseId, "curriculum"],
     queryFn: () => getPublishedCourseCurriculum(enrollment!.courseId),
-    enabled: !!enrollment && auth.isAuthenticated,
+    enabled: !!enrollment && auth.isAuthenticated && !auth.mustChangePassword,
     staleTime: 300000,
   });
   useEffect(() => {
-    if (!auth.isLoading && !auth.isAuthenticated)
+    if (!auth.isLoading && !auth.sessionError && !auth.isAuthenticated)
       router.replace(`/login?redirect=${encodeURIComponent(pathname)}`);
-  }, [auth.isLoading, auth.isAuthenticated, router, pathname]);
+    if (!auth.isLoading && auth.isAuthenticated && auth.mustChangePassword)
+      router.replace(
+        `/first-login-password?redirect=${encodeURIComponent(pathname)}`,
+      );
+  }, [
+    auth.isLoading,
+    auth.sessionError,
+    auth.isAuthenticated,
+    auth.mustChangePassword,
+    router,
+    pathname,
+  ]);
   useEffect(() => {
     const close = (event: KeyboardEvent) => {
       if (event.key === "Escape") setOpen(false);
@@ -99,7 +124,9 @@ export default function Layout({ children }: { children: React.ReactNode }) {
         : pathname.startsWith(item.href),
     )?.name ?? "Get set up";
   if (auth.isLoading) return <LoadingState />;
+  if (auth.sessionError && !auth.isAuthenticated) return <SessionRecovery />;
   if (!auth.isAuthenticated) return null;
+  if (auth.mustChangePassword) return null;
   const email = auth.user?.email ?? "";
   const renderNav = (items: typeof workspace) => (
     <>
@@ -139,6 +166,9 @@ export default function Layout({ children }: { children: React.ReactNode }) {
         />
       )}
       <aside
+        ref={sidebarRef}
+        id="learner-navigation"
+        tabIndex={-1}
         aria-label="Learner navigation"
         className={`fixed inset-y-0 left-0 z-40 flex w-[260px] flex-col border-r border-border-default bg-surface-card transition-transform ${open ? "translate-x-0" : "-translate-x-full"} lg:translate-x-0`}
       >
@@ -170,7 +200,10 @@ export default function Layout({ children }: { children: React.ReactNode }) {
           <div className="mt-7">
             <div className="flex justify-between items-center px-3">
               <p className="academy-eyebrow text-text-muted">Your learning</p>
-              <Link href="/learn/courses" className="text-xs font-medium text-text-accent hover:underline">
+              <Link
+                href="/learn/courses"
+                className="text-xs font-medium text-text-accent hover:underline"
+              >
                 All weeks
               </Link>
             </div>
@@ -205,7 +238,9 @@ export default function Layout({ children }: { children: React.ReactNode }) {
               {email.slice(0, 2).toUpperCase()}
             </span>
             <span className="min-w-0">
-              <b className="block truncate text-sm font-semibold">{email}</b>
+              <b className="block truncate text-sm font-semibold">
+                <AccountName fallback={email} />
+              </b>
               <span className="text-xs text-text-muted">
                 {enrollment?.cohort.code ?? "Learner account"}
               </span>
@@ -246,10 +281,10 @@ export default function Layout({ children }: { children: React.ReactNode }) {
             {[
               ...workspace,
               ...account,
-              ...((curriculum.data?.data?.weeks ?? []).map((w) => ({
+              ...(curriculum.data?.data?.weeks ?? []).map((w) => ({
                 name: `Week ${w.position} · ${w.title}`,
                 href: `/learn/courses/${enrollment?.courseId}?week=${w.position}`,
-              }))),
+              })),
             ]
               .filter((item) =>
                 item.name.toLowerCase().includes(search.toLowerCase()),
@@ -270,7 +305,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
           </nav>
         </DialogContent>
       </Dialog>
-      <div className="lg:pl-[260px]">
+      <div ref={backgroundRef} className="lg:pl-[260px]">
         <header
           className={`sticky top-0 z-20 flex ${pathname === "/learn" ? "h-[72px]" : "h-[64px]"} items-center justify-between gap-3 border-b border-border-default bg-surface-canvas/95 px-4 backdrop-blur sm:px-7`}
         >
@@ -279,6 +314,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
               className="p-2 lg:hidden"
               aria-label="Open navigation"
               aria-expanded={open}
+              aria-controls="learner-navigation"
               onClick={() => setOpen(true)}
             >
               <Menu className="h-5 w-5" />

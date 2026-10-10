@@ -1,4 +1,5 @@
 "use client";
+import { ProfileEditor } from "@/components/account/profile-editor";
 import { Suspense, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/use-auth";
@@ -63,7 +64,8 @@ function SettingsContent() {
     <div className="academy-workspace max-w-[1240px]">
       <div className="mb-6 border-b border-border-default pb-5">
         <p className="mb-2 flex items-center gap-2 text-xs font-semibold text-text-muted">
-          ACCOUNT <span className="h-1.5 w-1.5 rounded-full bg-action-primary" />{" "}
+          ACCOUNT{" "}
+          <span className="h-1.5 w-1.5 rounded-full bg-action-primary" />{" "}
           LEARNER SETTINGS
         </p>
         <h1 className="font-display text-2xl font-extrabold tracking-[-.045em] sm:text-3xl">
@@ -109,6 +111,9 @@ function SettingsContent() {
         <div className="min-w-0">
           {tab === "profile" && (
             <section>
+              <div className="mb-5">
+                <ProfileEditor />
+              </div>
               <div className="academy-card overflow-hidden">
                 <div className="border-b border-border-default p-4 sm:p-5">
                   <div className="flex items-center gap-3">
@@ -146,13 +151,9 @@ function SettingsContent() {
                     >
                       <dt>
                         <p className="text-sm font-semibold">{label}</p>
-                        <p className="mt-0.5 text-xs text-text-muted">
-                          {desc}
-                        </p>
+                        <p className="mt-0.5 text-xs text-text-muted">{desc}</p>
                       </dt>
-                      <dd className="break-all text-sm font-medium">
-                        {value}
-                      </dd>
+                      <dd className="break-all text-sm font-medium">{value}</dd>
                       <span className="inline-flex items-center gap-1.5 text-xs text-text-muted">
                         <LockKeyhole className="h-3.5 w-3.5" />
                         Managed by account
@@ -175,8 +176,8 @@ function SettingsContent() {
                 </div>
               </div>
               <p className="mt-3 rounded-lg border border-action-primary/30 bg-surface-gold px-3.5 py-3 text-xs sm:text-sm leading-relaxed text-text-accent">
-                Your identity details are protected by the account service.
-                Contact Academy support for corrections.
+                Save your personal details above. Contact Academy support for
+                verified sign-in email corrections.
               </p>
             </section>
           )}
@@ -240,7 +241,9 @@ function SettingsContent() {
                               <Icon className="h-4 w-4" />
                             </span>
                             <span>
-                              <b className="block text-sm font-semibold">{label}</b>
+                              <b className="block text-sm font-semibold">
+                                {label}
+                              </b>
                               <small className="mt-0.5 block text-xs leading-normal text-text-muted">
                                 {description}
                               </small>
@@ -278,10 +281,7 @@ function SettingsContent() {
                       In-app preferences control your notification centre.
                     </div>
                     <div className="flex items-center justify-between border-t border-border-default px-4 py-3">
-                      <span
-                        role="status"
-                        className="text-xs text-text-muted"
-                      >
+                      <span role="status" className="text-xs text-text-muted">
                         {save.isSuccess
                           ? "Preferences saved"
                           : draft

@@ -1,4 +1,5 @@
 "use client";
+import { ProfileEditor } from "@/components/account/profile-editor";
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -38,6 +39,9 @@ export default function SettingsPage() {
         title="Account & security"
         description="Review your sign-in identity and keep access to your instructor workspace safe."
       />
+      <div className="mb-5">
+        <ProfileEditor />
+      </div>
       <section className="academy-card overflow-hidden">
         <div className="flex items-center gap-3 border-b border-border-default p-5">
           <span className="academy-icon h-11 w-11 rounded-full bg-surface-sage text-text-sage">
@@ -94,12 +98,18 @@ export default function SettingsPage() {
               Send password reset link
             </button>
             {reset.isSuccess && (
-              <p role="status" className="mt-2 text-xs font-semibold text-text-sage">
+              <p
+                role="status"
+                className="mt-2 text-xs font-semibold text-text-sage"
+              >
                 If your account is eligible, a reset email will be sent.
               </p>
             )}
             {reset.error && (
-              <p role="alert" className="mt-2 text-xs font-semibold text-status-danger">
+              <p
+                role="alert"
+                className="mt-2 text-xs font-semibold text-status-danger"
+              >
                 Unable to request a reset. Please try again.
               </p>
             )}
@@ -107,7 +117,7 @@ export default function SettingsPage() {
         </div>
         <p className="mx-5 mb-5 rounded-lg bg-surface-soft p-3.5 text-sm leading-relaxed text-text-secondary">
           Display name and course assignments are managed by Academy
-          administrators. Personal details aren’t editable from this screen.
+          administrators. Your personal details can be updated above.
         </p>
       </section>
       <section className="mt-4 grid gap-4 lg:grid-cols-2">

@@ -11,22 +11,12 @@ import { isKybernApiError } from "@/lib/errors";
 import { subscribeToSessionExpired } from "@/lib/auth/session-event";
 
 function handleSessionExpired(client: QueryClient) {
+  void client.cancelQueries();
+  client.removeQueries({
+    predicate: (query) =>
+      query.queryKey[0] !== "auth" || query.queryKey[1] !== "me",
+  });
   client.setQueryData(["auth", "me"], null);
-  client.removeQueries({ queryKey: ["enrollments"] });
-  if (typeof window !== "undefined") {
-    const pathname = window.location.pathname;
-    if (
-      pathname.startsWith("/learn") ||
-      pathname.startsWith("/instructor")
-    ) {
-      const redirect = encodeURIComponent(
-        window.location.pathname + window.location.search,
-      );
-      // Global 401 interceptor requires full hard reload to login
-      // eslint-disable-next-line @next/next/no-location-assign-relative-destination
-      window.location.href = `/login?redirect=${redirect}`;
-    }
-  }
 }
 
 function makeQueryClient(): QueryClient {

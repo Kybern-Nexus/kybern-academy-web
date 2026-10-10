@@ -24,6 +24,7 @@ This document tracks the route map and implementation phases for `kybern-academy
 - `/learn/discussions` — Course topic discussions and announcements.
 - `/labs` — Shared Break-It Labs catalogue; `/learn/labs` redirects here. Public solutions and authenticated course labs use this entry point.
 - `/learn/notifications` — Activity and system notifications.
+- `/learn/settings` — Shared basic account profile editing, notification preferences, appearance and security.
 
 ## Phase 3: Instructor Workspace
 
@@ -36,7 +37,7 @@ This document tracks the route map and implementation phases for `kybern-academy
 - `/instructor/courses` — Exact-course operational report and read-only learner evidence roster.
 - `/instructor/discussions` — Course conversation, thread creation, and instructor replies.
 - `/instructor/notifications` — Private activity inbox and versioned notification preferences.
-- `/instructor/settings` — Actual sign-in identity, password-reset request, and browser sign-out.
+- `/instructor/settings` — Editable basic account names, sign-in identity, password-reset request, and browser sign-out.
 
 Course reports use the existing instructor-authorized reporting routes, requiring `academy.reporting.read` and an active assignment for the exact course. The public catalogue is not evidence of an instructor assignment; authorized teaching discovery uses `/v1/academy/teaching/cohorts` and `/v1/academy/teaching/cohorts/{cohortId}/courses`. Curriculum version discovery uses `/v1/academy/courses/{courseId}/curricula`.
 
@@ -50,3 +51,19 @@ Course reports use the existing instructor-authorized reporting routes, requirin
 - `(application)`: Distraction-free stepper layout with autosave indicators and clear recovery paths.
 - `(learner)`: App shell with accessible sidebar navigation, breadcrumbs, and live session updates.
 - `(instructor)`: Educator workspace with class schedule controls, attendance sheets, and grading interfaces.
+
+## Basic account profiles
+
+Student and instructor names use Identity-owned GET/PUT `/v1/auth/profile`.
+The caller is session-derived; PUT requires CSRF and an expected version.
+Conflicts preserve edits and require an explicit reload/discard. Sign-in email,
+submitted application names and graduation/alumni records are separate.
+
+### Graduation certificate verification
+
+- `/learn/graduation` shows the learner's approved certificate per enrollment
+  and offers its private PDF download.
+- `/verify/[certificateID]` is public and excluded from indexing. It shows only
+  certificate ID, recorded graduate name, course and award date.
+- Certificate identity/name are graduation snapshots; account profile changes
+  and alumni-directory unpublication do not alter the award.

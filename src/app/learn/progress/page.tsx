@@ -49,17 +49,17 @@ export default function Page() {
   const assignments = useQuery({
     queryKey: ["course", id, "assignments"],
     queryFn: () => listCourseAssignments(id!, { limit: 50 }),
-    enabled: !!id,
+    enabled: !!id && isAuthenticated,
   });
   const attendance = useQuery({
     queryKey: ["course", id, "attendance"],
     queryFn: () => getMyAttendanceHistory(id!, { limit: 50 }),
-    enabled: !!id,
+    enabled: !!id && isAuthenticated,
   });
   const curriculum = useQuery({
     queryKey: ["course", id, "curriculum"],
     queryFn: () => getPublishedCourseCurriculum(id!),
-    enabled: !!id,
+    enabled: !!id && isAuthenticated,
   });
   const capstone = useQuery({
     queryKey: ["capstone", enrollment?.id],
@@ -71,7 +71,7 @@ export default function Page() {
         throw e;
       }
     },
-    enabled: !!enrollment,
+    enabled: !!enrollment && isAuthenticated,
   });
   const rows = assignments.data?.data ?? [];
   const submissions = useQueries({
@@ -148,7 +148,7 @@ export default function Page() {
           void query.refetch();
         }}
       >
-        {query.isSuccess && !enrollment ? (
+        {!enrollment ? (
           <NoEnrollments />
         ) : (
           <>
@@ -433,7 +433,8 @@ export default function Page() {
                     href={`/learn/courses/${id}`}
                     className="academy-outline mt-4 h-9 px-3.5 text-xs font-semibold"
                   >
-                    Open course workspace <ArrowUpRight className="h-3.5 w-3.5" />
+                    Open course workspace{" "}
+                    <ArrowUpRight className="h-3.5 w-3.5" />
                   </Link>
                 </section>
               </div>
@@ -492,7 +493,9 @@ export default function Page() {
                           key={item.session.id}
                           className="border-t border-border-default py-2.5"
                         >
-                          <b className="text-xs font-semibold">{item.session.title}</b>
+                          <b className="text-xs font-semibold">
+                            {item.session.title}
+                          </b>
                           <p className="mt-1 text-xs text-text-muted">
                             {formatDate(item.session.startsAt)} ·{" "}
                             {item.evidence === "recorded"

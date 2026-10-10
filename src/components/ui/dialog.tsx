@@ -48,15 +48,20 @@ export function DialogContent({
 
   const { open, onOpenChange, titleId, descriptionId } = context;
   const contentRef = React.useRef<HTMLDivElement>(null);
+  const onChangeRef = React.useRef(onOpenChange);
+  React.useEffect(() => {
+    onChangeRef.current = onOpenChange;
+  }, [onOpenChange]);
   const previousFocusRef = React.useRef<HTMLElement | null>(null);
 
   React.useEffect(() => {
     if (open) {
       previousFocusRef.current = document.activeElement as HTMLElement | null;
+      const previousOverflow = document.body.style.overflow;
       document.body.style.overflow = "hidden";
 
       // Focus first focusable element
-      setTimeout(() => {
+      const focusTimer = setTimeout(() => {
         const focusable = contentRef.current?.querySelectorAll<HTMLElement>(
           'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])',
         );
@@ -65,7 +70,7 @@ export function DialogContent({
 
       const handleKeyDown = (e: KeyboardEvent) => {
         if (e.key === "Escape") {
-          onOpenChange(false);
+          onChangeRef.current(false);
         }
         if (e.key === "Tab") {
           const elements = Array.from(
@@ -87,12 +92,13 @@ export function DialogContent({
 
       window.addEventListener("keydown", handleKeyDown);
       return () => {
-        document.body.style.overflow = "";
+        clearTimeout(focusTimer);
+        document.body.style.overflow = previousOverflow;
         window.removeEventListener("keydown", handleKeyDown);
         previousFocusRef.current?.focus();
       };
     }
-  }, [open, onOpenChange]);
+  }, [open]);
 
   if (!open) return null;
 
@@ -113,7 +119,7 @@ export function DialogContent({
         aria-labelledby={titleId}
         aria-describedby={descriptionId}
         className={cn(
-          "relative z-50 w-full max-w-lg rounded-card bg-surface-raised p-6 shadow-xl border border-border-default transition-all animate-in fade-in-0 zoom-in-95",
+          "relative z-50 max-h-[calc(100dvh-32px)] overflow-y-auto w-full max-w-lg rounded-card bg-surface-raised p-6 shadow-xl border border-border-default transition-all animate-in fade-in-0 zoom-in-95",
           className,
         )}
       >

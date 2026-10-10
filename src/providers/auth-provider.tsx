@@ -5,11 +5,10 @@ import React, {
   useContext,
   useCallback,
   useMemo,
-  useState,
   useEffect,
-  useSyncExternalStore,
 } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { isAuthError } from "@/lib/errors";
 import { subscribeToSessionExpired } from "@/lib/auth/session-event";
 import {
   getCurrentUser,
@@ -28,6 +27,7 @@ export interface AuthContextValue {
   sessionId: string | null;
   isLoading: boolean;
   isAuthenticated: boolean;
+  sessionError: Error | null;
   login: (credentials: LoginRequest) => Promise<LoginData>;
   mustChangePassword: boolean;
   changeFirstLoginPassword: (
@@ -37,38 +37,32 @@ export interface AuthContextValue {
   refetchUser: () => Promise<void>;
 }
 
-const subscribeToSessionChanges = (notify: () => void) => {
-  window.addEventListener("storage", notify);
-  return () => window.removeEventListener("storage", notify);
-};
-
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const queryClient = useQueryClient();
-  const [mustChangePassword, setMustChangePassword] = useState(false);
-  const persistedPasswordChange = useSyncExternalStore(
-    subscribeToSessionChanges,
-    () => window.sessionStorage.getItem("kybern.mustChangePassword") === "true",
-    () => false,
-  );
-
   useEffect(() => {
     return subscribeToSessionExpired(() => {
+      void queryClient.cancelQueries();
+      queryClient.removeQueries({
+        predicate: (query) =>
+          query.queryKey[0] !== "auth" || query.queryKey[1] !== "me",
+      });
       queryClient.setQueryData(["auth", "me"], null);
-      setMustChangePassword(false);
-      window.sessionStorage.removeItem("kybern.mustChangePassword");
     });
   }, [queryClient]);
 
-  const { data, isLoading, refetch } = useQuery<CurrentUserData | null, Error>({
+  const { data, isLoading, error, refetch } = useQuery<
+    CurrentUserData | null,
+    Error
+  >({
     queryKey: ["auth", "me"],
     queryFn: async () => {
       try {
         return await getCurrentUser();
-      } catch {
-        // Unauthenticated or network error defaults to null session
-        return null;
+      } catch (error) {
+        if (isAuthError(error)) return null;
+        throw error;
       }
     },
     retry: false,
@@ -77,17 +71,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const loginMutation = useMutation({
     mutationFn: async (credentials: LoginRequest) => {
+      await queryClient.cancelQueries();
       const loginData = await apiLogin(credentials);
-      setMustChangePassword(loginData.mustChangePassword);
-      if (loginData.mustChangePassword) {
-        window.sessionStorage.setItem("kybern.mustChangePassword", "true");
-      } else {
-        window.sessionStorage.removeItem("kybern.mustChangePassword");
-      }
+      queryClient.removeQueries({
+        predicate: (query) =>
+          query.queryKey[0] !== "auth" || query.queryKey[1] !== "me",
+      });
       // Immediately set user query cache
       queryClient.setQueryData(["auth", "me"], {
         user: loginData.user,
         sessionId: "active",
+        mustChangePassword: loginData.mustChangePassword,
       });
       // Invalidate enrollments so dashboard reflects freshly logged in learner
       await queryClient.invalidateQueries({ queryKey: ["enrollments", "me"] });
@@ -97,8 +91,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const logoutMutation = useMutation({
     mutationFn: async () => {
-      await apiLogout();
-      queryClient.clear();
+      try {
+        await apiLogout();
+      } catch (error) {
+        if (!isAuthError(error)) throw error;
+      }
+      await queryClient.cancelQueries();
+      queryClient.removeQueries({
+        predicate: (query) =>
+          query.queryKey[0] !== "auth" || query.queryKey[1] !== "me",
+      });
       queryClient.setQueryData(["auth", "me"], null);
     },
   });
@@ -112,17 +114,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const handleLogout = useCallback(async () => {
     await logoutMutation.mutateAsync();
-    setMustChangePassword(false);
-    window.sessionStorage.removeItem("kybern.mustChangePassword");
   }, [logoutMutation]);
 
   const handleFirstLoginPasswordChange = useCallback(
     async (request: FirstLoginPasswordRequest) => {
       await apiChangeFirstLoginPassword(request);
-      queryClient.clear();
+      queryClient.removeQueries({
+        predicate: (query) =>
+          query.queryKey[0] !== "auth" || query.queryKey[1] !== "me",
+      });
       queryClient.setQueryData(["auth", "me"], null);
-      setMustChangePassword(false);
-      window.sessionStorage.removeItem("kybern.mustChangePassword");
     },
     [queryClient],
   );
@@ -136,18 +137,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       user: data?.user || null,
       sessionId: data?.sessionId || null,
       isLoading,
+      sessionError: error,
       isAuthenticated: Boolean(data?.user),
       login: handleLogin,
-      mustChangePassword: mustChangePassword || persistedPasswordChange,
+      mustChangePassword: data?.mustChangePassword ?? false,
       changeFirstLoginPassword: handleFirstLoginPasswordChange,
       logout: handleLogout,
       refetchUser: handleRefetch,
     }),
     [
       data,
+      error,
       isLoading,
-      mustChangePassword,
-      persistedPasswordChange,
       handleLogin,
       handleFirstLoginPasswordChange,
       handleLogout,

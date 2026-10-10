@@ -10,11 +10,11 @@ import { isForbiddenError, isAuthError } from "@/lib/errors";
 import Link from "next/link";
 
 export function useEnrollments() {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, mustChangePassword } = useAuth();
   return useQuery({
     queryKey: ["enrollments", "me"],
     queryFn: listMyEnrollments,
-    enabled: isAuthenticated,
+    enabled: isAuthenticated && !mustChangePassword,
     staleTime: 60000,
   });
 }
@@ -53,7 +53,7 @@ export function QueryState({
         }
         message={
           isForbiddenError(error)
-            ? "Your enrollment does not currently provide access to this content."
+            ? "Your account does not currently have access to this content."
             : "Please try again. Your saved work is still available when the connection returns."
         }
         onRetry={retry}
