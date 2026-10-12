@@ -1,4 +1,5 @@
 "use client";
+import { BrandLogo } from "@/components/brand/brand-logo";
 
 import React, { useState } from "react";
 import Link from "next/link";
@@ -605,9 +606,7 @@ export default function LearnerBillingPage() {
               <LifeBuoy className="h-4 w-4" />
             </span>
             <div>
-              <h2 className="font-display text-base font-bold">
-                Need a hand?
-              </h2>
+              <h2 className="font-display text-base font-bold">Need a hand?</h2>
               <p className="mt-1 text-xs sm:text-sm text-text-secondary">
                 Talk to Academy support about your tuition.
               </p>
@@ -634,9 +633,7 @@ export default function LearnerBillingPage() {
               <DialogHeader>
                 <div className="flex items-center justify-between border-b border-border-default pb-4">
                   <div>
-                    <span className="text-xs font-mono tracking-widest text-action-primary font-bold uppercase">
-                      KYBERN ACADEMY
-                    </span>
+                    <BrandLogo width={168} />
                     <DialogTitle className="font-display text-lg font-bold text-text-primary mt-0.5">
                       Official Tuition Receipt
                     </DialogTitle>

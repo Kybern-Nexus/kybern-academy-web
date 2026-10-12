@@ -1,4 +1,5 @@
 "use client";
+import { BrandLogo } from "@/components/brand/brand-logo";
 
 import * as React from "react";
 import Link from "next/link";
@@ -36,17 +37,7 @@ export function MainHeader({
             className="flex items-center gap-3 rounded-lg"
             aria-label="Kybern Academy home"
           >
-            <span className="academy-dark-button grid h-9 w-9 place-items-center rounded-xl font-extrabold">
-              K
-            </span>
-            <span>
-              <b className="font-display block text-sm font-extrabold tracking-tight">
-                kybern
-              </b>
-              <small className="block text-[9px] font-semibold uppercase tracking-[.16em] text-text-muted">
-                Academy · Admissions
-              </small>
-            </span>
+            <BrandLogo />
           </Link>
           <div className="flex items-center gap-3">
             <ThemeSwitcher size="sm" />
@@ -114,17 +105,7 @@ export function MainHeader({
             className="flex items-center gap-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#b48b32] rounded-lg p-1 -ml-1"
             aria-label="Kybern Academy homepage"
           >
-            <span className="brand-k grid h-9 w-9 place-items-center rounded-[11px] bg-[#20231f] text-white dark:bg-white dark:text-[#20231f] transition-colors">
-              <span className="font-display text-sm font-extrabold">K</span>
-            </span>
-            <span className="leading-tight">
-              <span className="font-display block text-[15px] font-extrabold tracking-[-0.06em] text-[#20231f] dark:text-[#f1efe8]">
-                kybern
-              </span>
-              <span className="mt-0.5 block text-[9px] font-semibold uppercase tracking-[0.17em] text-[#8b887f] dark:text-[#aaa99f]">
-                Academy
-              </span>
-            </span>
+            <BrandLogo />
           </Link>
 
           {pathname?.startsWith("/labs") ? (

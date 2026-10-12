@@ -1,4 +1,5 @@
 "use client";
+import { BrandLogo } from "@/components/brand/brand-logo";
 
 import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
@@ -20,17 +21,7 @@ export function MainFooter() {
         <div className="grid gap-9 sm:grid-cols-2 lg:grid-cols-[1.3fr_.7fr_.7fr_1fr]">
           <div>
             <Link href="/" className="inline-flex items-center gap-3">
-              <span className="grid h-9 w-9 place-items-center rounded-[11px] bg-white text-[#20231f]">
-                <span className="font-display text-sm font-extrabold">K</span>
-              </span>
-              <span>
-                <span className="font-display block text-[15px] font-extrabold tracking-[-0.06em]">
-                  kybern
-                </span>
-                <span className="mt-0.5 block text-[9px] uppercase tracking-[0.17em] text-white/40">
-                  Academy
-                </span>
-              </span>
+              <BrandLogo inverse />
             </Link>
             <p className="mt-4 max-w-xs text-[10px] leading-5 text-white/50">
               Practical learning for people ready to make a meaningful next

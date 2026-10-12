@@ -1,4 +1,5 @@
 "use client";
+import { BrandLogo } from "@/components/brand/brand-logo";
 
 import type { ReactNode } from "react";
 import Link from "next/link";
@@ -51,17 +52,7 @@ export function InstructorAccessLayout({
             aria-label="Kybern Academy home"
             className="flex items-center gap-2.5 rounded-lg"
           >
-            <span className="access-brand grid h-9 w-9 place-items-center rounded-[11px] text-sm font-extrabold">
-              K
-            </span>
-            <span>
-              <b className="font-display block text-[14px] font-extrabold tracking-[-.06em]">
-                kybern
-              </b>
-              <small className="block text-[8px] font-semibold uppercase tracking-[.17em] text-text-muted">
-                Academy
-              </small>
-            </span>
+            <BrandLogo />
           </Link>
           <div className="flex items-center gap-2">
             <span className="hidden rounded-full border border-border-default px-3 py-1.5 text-[10px] text-text-muted sm:inline-flex">

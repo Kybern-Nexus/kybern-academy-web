@@ -18,6 +18,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
+  applicationName: "Kybern Academy",
   title: {
     template: "%s | Kybern Academy",
     default: "Kybern Academy — Build what comes next",

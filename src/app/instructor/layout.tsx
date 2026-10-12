@@ -1,4 +1,5 @@
 "use client";
+import { BrandLogo } from "@/components/brand/brand-logo";
 import { useMobileNavigation } from "@/hooks/use-mobile-navigation";
 import { SessionRecovery } from "@/components/feedback/session-recovery";
 import { useRef } from "react";
@@ -77,17 +78,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
       >
         <div className="flex h-[72px] items-center gap-3 border-b border-border-default px-5">
           <Link href="/" className="flex items-center gap-2.5">
-            <b className="grid h-9 w-9 place-items-center rounded-[11px] bg-surface-inverse text-text-inverse text-sm">
-              K
-            </b>
-            <span>
-              <b className="font-display block text-base tracking-[-.04em]">
-                kybern
-              </b>
-              <small className="text-xs uppercase tracking-wider text-text-muted font-bold">
-                Academy
-              </small>
-            </span>
+            <BrandLogo />
           </Link>
           <button
             aria-label="Close navigation"

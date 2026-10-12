@@ -1,4 +1,5 @@
 "use client";
+import { BrandLogo } from "@/components/brand/brand-logo";
 
 import React, { useState, useEffect, Suspense } from "react";
 import Link from "next/link";
@@ -103,12 +104,7 @@ function LoginForm() {
                 isInstructorLogin ? "hidden" : "flex items-center gap-2.5 mb-3"
               }
             >
-              <div className="flex h-8 w-8 items-center justify-center rounded-control bg-action-primary text-action-primary-foreground">
-                <GraduationCap className="h-5 w-5" aria-hidden="true" />
-              </div>
-              <span className="text-lg font-bold tracking-tight text-text-primary">
-                Kybern <span className="text-action-primary">Academy</span>
-              </span>
+              <BrandLogo />
             </div>
             <div className="access-form-title text-2xl font-bold tracking-tight text-text-primary">
               {isInstructorLogin ? (
