@@ -1,4 +1,5 @@
 "use client";
+import { BrandLogo } from "@/components/brand/brand-logo";
 import { useMobileNavigation } from "@/hooks/use-mobile-navigation";
 import { SessionRecovery } from "@/components/feedback/session-recovery";
 import { useRef } from "react";
@@ -174,17 +175,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
       >
         <div className="flex h-[72px] shrink-0 items-center justify-between border-b border-border-default px-5">
           <Link href="/" className="flex items-center gap-3">
-            <span className="grid h-9 w-9 place-items-center rounded-xl bg-text-primary text-surface-canvas font-bold text-sm">
-              K
-            </span>
-            <span>
-              <b className="font-display block text-base tracking-[-.04em]">
-                kybern
-              </b>
-              <span className="text-xs uppercase tracking-wider text-text-muted font-bold">
-                Academy
-              </span>
-            </span>
+            <BrandLogo />
           </Link>
           <button
             className="p-2 lg:hidden"

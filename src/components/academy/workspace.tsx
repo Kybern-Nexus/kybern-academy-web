@@ -66,7 +66,7 @@ export function NoEnrollments() {
   return (
     <EmptyState
       title="No course enrollments yet"
-      description="Explore our open programmes to begin your learning journey."
+      description="You’re signed in to your Kybern account. Your courses appear here once you’re enrolled in an Academy programme."
       action={
         <Link className="academy-link" href="/academy">
           Explore Open Cohorts →

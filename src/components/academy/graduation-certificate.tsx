@@ -1,4 +1,5 @@
 "use client";
+import { BrandLogo } from "@/components/brand/brand-logo";
 
 import { useState } from "react";
 import Link from "next/link";
@@ -19,9 +20,7 @@ export function CertificatePreview({
 }) {
   return (
     <div className="rounded-xl border border-action-primary/30 bg-surface-gold p-6 text-center text-text-primary">
-      <p className="font-display text-xs font-bold tracking-[.16em]">
-        KYBERN ACADEMY
-      </p>
+      <BrandLogo width={184} className="mx-auto" />
       <Award
         aria-hidden="true"
         className="mx-auto mt-4 h-8 w-8 text-text-accent"
