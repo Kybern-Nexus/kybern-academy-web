@@ -24,6 +24,7 @@ export default function AcceptInvitationPage() {
   const { token, ready, clearToken } = useInvitationLink();
   const [newPassword, setNewPassword] = React.useState("");
   const [confirmPassword, setConfirmPassword] = React.useState("");
+  const [existingAccount, setExistingAccount] = React.useState(false);
   const [showPassword, setShowPassword] = React.useState(false);
   const [isLoading, setIsLoading] = React.useState(false);
   const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
@@ -32,7 +33,7 @@ export default function AcceptInvitationPage() {
   React.useEffect(() => {
     if (!success) return;
     const timer = window.setTimeout(
-      () => router.replace("/login?redirect=/instructor&accepted=1"),
+      () => router.replace("/login?redirect=/instructor&accepted=1&reauth=1"),
       2000,
     );
     return () => window.clearTimeout(timer);
@@ -50,12 +51,12 @@ export default function AcceptInvitationPage() {
       return;
     }
 
-    if (newPassword.length < 15) {
+    if (!existingAccount && newPassword.length < 15) {
       setErrorMessage("Password must be at least 15 characters long.");
       return;
     }
 
-    if (newPassword !== confirmPassword) {
+    if (!existingAccount && newPassword !== confirmPassword) {
       setErrorMessage("Passwords do not match.");
       return;
     }
@@ -63,10 +64,11 @@ export default function AcceptInvitationPage() {
     setIsLoading(true);
 
     try {
-      await acceptInvitation({
-        token,
-        password: newPassword,
-      });
+      await acceptInvitation(
+        existingAccount
+          ? { token, currentPassword: newPassword }
+          : { token, password: newPassword },
+      );
       setSuccess(true);
       clearToken();
       setNewPassword("");
@@ -104,8 +106,9 @@ export default function AcceptInvitationPage() {
             Join Kybern Academy as an instructor
           </h2>
           <p className="text-sm text-text-muted">
-            Establish your credentials to activate your Kybern Academy
-            instructor workspace.
+            New to Kybern? Create your initial password. Already have an
+            account? Confirm your current password to add instructor access.
+            Complete any required first-login password change first.
           </p>
         </div>
 
@@ -116,7 +119,7 @@ export default function AcceptInvitationPage() {
               <span>Invitation accepted! Redirecting to login...</span>
             </div>
             <Link
-              href="/login?redirect=/instructor"
+              href="/login?redirect=/instructor&reauth=1"
               className="inline-flex items-center gap-1.5 text-xs font-semibold text-action-primary hover:underline"
             >
               <span>Click here if not redirected automatically</span>
@@ -148,6 +151,20 @@ export default function AcceptInvitationPage() {
           </div>
         ) : (
           <form onSubmit={handleSubmit} className="space-y-4">
+            <label className="flex items-center gap-3 text-sm text-text-primary">
+              <input
+                type="checkbox"
+                checked={existingAccount}
+                disabled={isLoading}
+                onChange={(e) => {
+                  setExistingAccount(e.target.checked);
+                  setNewPassword("");
+                  setConfirmPassword("");
+                  setErrorMessage(null);
+                }}
+              />
+              I already have a Kybern account
+            </label>
             {errorMessage && (
               <div
                 role="alert"
@@ -163,20 +180,30 @@ export default function AcceptInvitationPage() {
                 htmlFor="new-password"
                 className="block text-xs font-semibold text-text-muted uppercase tracking-wider mb-1.5"
               >
-                Create Password (Min 15 Characters) *
+                {existingAccount
+                  ? "Current password"
+                  : "Create Password (Min 15 Characters)"}{" "}
+                *
               </label>
               <div className="relative">
                 <Input
                   id="new-password"
                   type={showPassword ? "text" : "password"}
-                  placeholder="Enter a secure 15+ character password"
+                  placeholder={
+                    existingAccount
+                      ? "Enter your current password"
+                      : "Enter a secure 15+ character password"
+                  }
                   value={newPassword}
                   onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
                     setNewPassword(e.target.value)
                   }
-                  autoComplete="new-password"
+                  autoComplete={
+                    existingAccount ? "current-password" : "new-password"
+                  }
                   required
-                  minLength={15}
+                  minLength={existingAccount ? 1 : 15}
+                  maxLength={existingAccount ? 4096 : 1024}
                   className="pr-10"
                 />
                 <button
@@ -193,31 +220,34 @@ export default function AcceptInvitationPage() {
                 </button>
               </div>
               <p className="text-[11px] text-text-muted mt-1">
-                Use at least 15 characters. You’ll choose your permanent
-                password at first sign-in.
+                {existingAccount
+                  ? "Your password and existing roles will stay unchanged."
+                  : "Use at least 15 characters. You’ll choose your permanent password at first sign-in."}
               </p>
             </div>
 
-            <div>
-              <label
-                htmlFor="confirm-password"
-                className="block text-xs font-semibold text-text-muted uppercase tracking-wider mb-1.5"
-              >
-                Confirm Password *
-              </label>
-              <Input
-                id="confirm-password"
-                type={showPassword ? "text" : "password"}
-                placeholder="Repeat password"
-                value={confirmPassword}
-                onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
-                  setConfirmPassword(e.target.value)
-                }
-                autoComplete="new-password"
-                required
-                minLength={15}
-              />
-            </div>
+            {!existingAccount && (
+              <div>
+                <label
+                  htmlFor="confirm-password"
+                  className="block text-xs font-semibold text-text-muted uppercase tracking-wider mb-1.5"
+                >
+                  Confirm Password *
+                </label>
+                <Input
+                  id="confirm-password"
+                  type={showPassword ? "text" : "password"}
+                  placeholder="Repeat password"
+                  value={confirmPassword}
+                  onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+                    setConfirmPassword(e.target.value)
+                  }
+                  autoComplete="new-password"
+                  required
+                  minLength={15}
+                />
+              </div>
+            )}
 
             <Button
               type="submit"
