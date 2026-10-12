@@ -23,6 +23,7 @@ function LoginForm() {
   const searchParams = useSearchParams();
   const redirectTarget = getSafeRedirect(searchParams.get("redirect"));
   const isInstructorLogin = redirectTarget.startsWith("/instructor");
+  const requireReauthentication = searchParams.get("reauth") === "1";
 
   const {
     login,
@@ -40,7 +41,12 @@ function LoginForm() {
 
   // If already authenticated, redirect to workspace
   useEffect(() => {
-    if (!isAuthLoading && !hasSubmittedLogin && isAuthenticated) {
+    if (
+      !requireReauthentication &&
+      !isAuthLoading &&
+      !hasSubmittedLogin &&
+      isAuthenticated
+    ) {
       router.replace(
         mustChangePassword
           ? `/first-login-password?redirect=${encodeURIComponent(redirectTarget)}`
@@ -54,6 +60,7 @@ function LoginForm() {
     mustChangePassword,
     router,
     redirectTarget,
+    requireReauthentication,
   ]);
 
   const handleSubmit = async (e: React.FormEvent) => {

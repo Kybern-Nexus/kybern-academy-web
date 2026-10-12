@@ -38,6 +38,24 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("instructor invitation acceptance", () => {
+  it("authenticates an existing account without submitting a replacement password", async () => {
+    render(<AcceptInvitationPage />);
+    fireEvent.click(
+      await screen.findByLabelText("I already have a Kybern account"),
+    );
+    expect(screen.queryByLabelText(/Confirm Password/)).not.toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText(/Current password/), {
+      target: { value: "existing-pass" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Accept invitation" }));
+    await waitFor(() =>
+      expect(acceptInvitation).toHaveBeenCalledWith({
+        token,
+        currentPassword: "existing-pass",
+      }),
+    );
+    expect(await screen.findByText(/Invitation accepted!/)).toBeInTheDocument();
+  });
   it("captures and removes the private link while retaining it across Strict Mode subscriptions", async () => {
     render(
       <StrictMode>
