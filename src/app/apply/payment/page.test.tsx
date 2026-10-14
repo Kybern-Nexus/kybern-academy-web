@@ -12,6 +12,8 @@ import {
   getApplicationProgress,
   initializeEnrollmentCheckout,
   renewApplicationReservation,
+  checkApplicationPayment,
+  resolveApplicationPaymentReturn,
 } from "@/lib/api/academy";
 import type { components } from "@/lib/api/schema";
 import { KybernApiError } from "@/lib/errors";
@@ -25,6 +27,8 @@ vi.mock("@/lib/api/academy", () => ({
   getApplicationProgress: vi.fn(),
   initializeEnrollmentCheckout: vi.fn(),
   renewApplicationReservation: vi.fn(),
+  checkApplicationPayment: vi.fn(),
+  resolveApplicationPaymentReturn: vi.fn(),
 }));
 function fixture(
   nextAction: components["schemas"]["ApplicationProgress"]["nextAction"] = "payment_required",
@@ -77,6 +81,9 @@ function fixture(
             },
           }
         : {}),
+      ...(nextAction === "enrolled"
+        ? { accountNextStep: "sign_in" as const }
+        : {}),
       missingFields: [],
       nextAction,
     },
@@ -96,6 +103,16 @@ beforeEach(() => {
   vi.resetAllMocks();
   sessionStorage.clear();
   navigation.query = "applicationId=application-1&courseId=course-1";
+  vi.mocked(checkApplicationPayment).mockResolvedValue({
+    data: {
+      status: "not_confirmed",
+      applicationId: "application-1",
+      courseId: "course-1",
+    },
+  });
+  vi.mocked(resolveApplicationPaymentReturn).mockResolvedValue({
+    data: { applicationId: "application-1", courseId: "course-1" },
+  });
   vi.mocked(getApplicationProgress).mockResolvedValue(fixture());
   vi.mocked(initializeEnrollmentCheckout).mockResolvedValue({
     data: {
@@ -165,7 +182,7 @@ describe("paid admission states", () => {
     mount();
     expect(
       await screen.findByRole("heading", {
-        name: "You’re officially enrolled",
+        name: "Welcome to your cohort.",
       }),
     ).toBeInTheDocument();
     expect(
@@ -214,11 +231,20 @@ describe("paid admission states", () => {
     mount();
     fireEvent.click(
       await screen.findByRole("button", {
+        name: /Already paid\? Check payment/,
+      }),
+    );
+    const renewButton = await screen.findByRole("button", {
+      name: /Check availability and renew reservation/,
+    });
+    await waitFor(() => expect(renewButton).toBeEnabled());
+    fireEvent.click(
+      await screen.findByRole("button", {
         name: /Check availability and renew reservation/,
       }),
     );
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      /could not be renewed/,
+      /course may no longer accept applications/,
     );
     expect(renewApplicationReservation).toHaveBeenCalledWith("application-1");
     expect(initializeEnrollmentCheckout).not.toHaveBeenCalled();

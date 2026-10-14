@@ -8,6 +8,8 @@ import {
   initializeEnrollmentCheckout,
   renewApplicationReservation,
   getApplicationProgress,
+  checkApplicationPayment,
+  resolveApplicationPaymentReturn,
 } from "@/lib/api/academy";
 import { formatCurrency } from "@/lib/format";
 import { isAuthError } from "@/lib/errors";
@@ -61,19 +63,61 @@ function PaymentContent() {
     }
   }, [urlAppId, urlCourseId]);
 
-  const applicationId = urlAppId || storedAppId;
-  const courseId = urlCourseId || storedCourseId;
+  const callbackReference =
+    searchParams.get("reference") || searchParams.get("trxref");
+  const returnContext = useQuery({
+    queryKey: ["application-payment-return", callbackReference],
+    queryFn: () => resolveApplicationPaymentReturn(callbackReference!),
+    enabled: Boolean(callbackReference),
+    retry: false,
+  });
+  const applicationId = isReturningFromProvider
+    ? returnContext.data?.data.applicationId || null
+    : urlAppId || storedAppId;
+  const [recoveredCourseId, setRecoveredCourseId] = React.useState<
+    string | null
+  >(null);
+  const courseId = isReturningFromProvider
+    ? returnContext.data?.data.courseId || null
+    : urlCourseId ||
+      recoveredCourseId ||
+      (!urlAppId || urlAppId === storedAppId ? storedCourseId : null);
 
   const [checkoutLinkError, setCheckoutLinkError] = React.useState("");
   const [isRedirecting, setIsRedirecting] = React.useState<boolean>(false);
   const [pollingEnded, setPollingEnded] = React.useState(false);
+  const [pollGeneration, setPollGeneration] = React.useState(0);
   React.useEffect(() => {
     const timer = window.setTimeout(() => setPollingEnded(true), 120000);
     return () => window.clearTimeout(timer);
-  }, [applicationId, courseId]);
+  }, [applicationId, courseId, pollGeneration]);
   const [timeRemaining, setTimeRemaining] = React.useState<string>("—");
   const [isExpiredTimer, setIsExpiredTimer] = React.useState<boolean>(false);
 
+  const paymentCheck = useMutation({
+    mutationFn: (id: string) => checkApplicationPayment(id),
+    onSuccess: (response) => {
+      setRecoveredCourseId(response.data.courseId);
+      setPollingEnded(false);
+      setPollGeneration((value) => value + 1);
+      if (courseId === response.data.courseId) void refetchProgress();
+    },
+  });
+  const autoChecked = React.useRef<string | null>(null);
+  const runPaymentCheck = paymentCheck.mutate;
+  React.useEffect(() => {
+    if (
+      isReturningFromProvider &&
+      applicationId &&
+      autoChecked.current !== applicationId
+    ) {
+      autoChecked.current = applicationId;
+      runPaymentCheck(applicationId);
+    }
+  }, [isReturningFromProvider, applicationId, runPaymentCheck]);
+  const paymentProcessing =
+    paymentCheck.data?.data.status === "payment_processing";
+  const paymentReceived = paymentCheck.data?.data.status === "payment_received";
   const progressQuery = useQuery({
     queryKey: ["application-progress", courseId],
     queryFn: () => getApplicationProgress(courseId!),
@@ -83,7 +127,9 @@ function PaymentContent() {
       const next = query.state.data?.data.nextAction;
       return !pollingEnded &&
         !query.state.error &&
-        (isReturningFromProvider || next === "access_provisioning") &&
+        (isReturningFromProvider ||
+          paymentReceived ||
+          next === "access_provisioning") &&
         next !== "enrolled" &&
         next !== "withdrawn"
         ? 3000
@@ -95,6 +141,9 @@ function PaymentContent() {
   const matches = progress?.application.id === applicationId;
   const canPay =
     matches &&
+    !paymentReceived &&
+    !paymentProcessing &&
+    !paymentCheck.isPending &&
     progress?.nextAction === "payment_required" &&
     progress?.reservation?.status === "held";
   const checkoutQuery = useQuery({
@@ -180,6 +229,38 @@ function PaymentContent() {
     progress?.nextAction === "enrolled" &&
     progress?.enrollment?.status === "active";
 
+  const panel = (title: string, copy: string, children: React.ReactNode) => (
+    <main className="mx-auto max-w-2xl px-4 py-12">
+      <section className="rounded-panel border border-border-default bg-surface-raised p-8">
+        <h1 className="text-2xl font-bold text-text-primary">{title}</h1>
+        <p className="mt-3 text-sm leading-6 text-text-secondary">{copy}</p>
+        <div className="mt-6 space-y-4">{children}</div>
+      </section>
+    </main>
+  );
+  const linkStyle =
+    "inline-flex min-h-11 items-center rounded-control border border-border-default px-4 text-sm font-semibold transition-colors hover:bg-surface-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring";
+  if (isReturningFromProvider && !returnContext.data)
+    return panel(
+      returnContext.isError
+        ? "Resume your application to check this payment"
+        : "Finding your application",
+      returnContext.isError
+        ? "Use the email address associated with this checkout to resume securely. We won’t confirm payment from a callback URL or ask you to pay again."
+        : "We’re matching this checkout to your application. Please keep this page open.",
+      <>
+        <button
+          className={linkStyle}
+          disabled={returnContext.isFetching}
+          onClick={() => void returnContext.refetch()}
+        >
+          {returnContext.isFetching ? "Checking…" : "Try again"}
+        </button>
+        <Link className={linkStyle} href="/apply">
+          Resume with your application email
+        </Link>
+      </>,
+    );
   // State 1: Missing application ID
   if (!applicationId || !courseId) {
     return (
@@ -204,17 +285,6 @@ function PaymentContent() {
     );
   }
 
-  const panel = (title: string, copy: string, children: React.ReactNode) => (
-    <main className="mx-auto max-w-2xl px-4 py-12">
-      <section className="rounded-panel border border-border-default bg-surface-raised p-8">
-        <h1 className="text-2xl font-bold text-text-primary">{title}</h1>
-        <p className="mt-3 text-sm leading-6 text-text-secondary">{copy}</p>
-        <div className="mt-6 space-y-4">{children}</div>
-      </section>
-    </main>
-  );
-  const linkStyle =
-    "inline-flex min-h-11 items-center rounded-control border border-border-default px-4 text-sm font-semibold transition-colors hover:bg-surface-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring";
   if (progressQuery.isPending || isCheckoutLoading)
     return panel(
       "Checking your application",
@@ -239,7 +309,13 @@ function PaymentContent() {
             Request application access
           </Link>
         ) : (
-          <button className={linkStyle} onClick={() => void refetchProgress()}>
+          <button
+            className={linkStyle}
+            onClick={() => {
+              if (applicationId) paymentCheck.mutate(applicationId);
+              void refetchProgress();
+            }}
+          >
             Check again
           </button>
         )}
@@ -284,8 +360,9 @@ function PaymentContent() {
             Welcome to your cohort.
           </h2>
           <p className="muted mx-auto mt-3 max-w-md text-xs leading-5 text-text-secondary">
-            Your enrollment is active. Your confirmation email contains the next
-            steps. Email delivery may take a few minutes.
+            {progress.accountNextStep === "sign_in"
+              ? "Your enrollment is active. Sign in with your existing Kybern password to open this course. A confirmation email is on its way."
+              : "Your enrollment is active. Check your email for the secure password setup link before signing in. Delivery may take a few minutes."}
           </p>
 
           <div className="mx-auto mt-6 max-w-md rounded-xl border border-border-default bg-surface-subtle/50 p-4 text-left">
@@ -299,13 +376,20 @@ function PaymentContent() {
                   Check for “Enrollment confirmed”
                 </p>
                 <p className="mt-1 text-[11px] text-text-secondary">
-                  If you’re new, the email includes your password setup link.
-                  Existing learners can sign in with their current password.
+                  {progress.accountNextStep === "sign_in"
+                    ? "You already have a Kybern password. Use the same password for this new course."
+                    : "The enrollment email includes your personal password setup link. Open it and create your password, then sign in."}
                   <Link
-                    href="/password-setup"
+                    href={
+                      progress.accountNextStep === "sign_in"
+                        ? "/forgot-password"
+                        : "/password-setup"
+                    }
                     className="mt-2 block rounded-control font-semibold text-action-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
                   >
-                    Need a new setup link?
+                    {progress.accountNextStep === "sign_in"
+                      ? "Forgot your password?"
+                      : "Need a new setup link?"}
                   </Link>
                 </p>
               </div>
@@ -313,9 +397,19 @@ function PaymentContent() {
           </div>
 
           <div className="mt-6 flex flex-col sm:flex-row items-center justify-center gap-3">
-            <Link href="/login?redirect=%2Flearn">
-              <button className="flex h-11 items-center justify-center gap-2 rounded-lg bg-action-primary px-6 text-xs font-bold text-action-primary-foreground shadow-xs hover:bg-action-primary-hover active:scale-[.98]">
-                <span>Sign in to learner workspace</span>
+            <Link
+              href={
+                progress.accountNextStep === "sign_in"
+                  ? "/login?redirect=%2Flearn"
+                  : "/password-setup"
+              }
+            >
+              <button className="flex h-11 items-center justify-center gap-2 rounded-lg bg-action-primary px-6 text-xs font-bold text-action-primary-foreground shadow-xs hover:bg-action-primary-hover focus-visible:ring-2 focus-visible:ring-focus-ring">
+                <span>
+                  {progress.accountNextStep === "sign_in"
+                    ? "Sign in to learner workspace"
+                    : "Request a new password setup email"}
+                </span>
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </button>
             </Link>
@@ -331,10 +425,35 @@ function PaymentContent() {
   }
 
   if (
+    paymentReceived &&
+    (progress?.reservation?.status === "expired" ||
+      progress?.application.status === "expired")
+  )
+    return panel(
+      "Payment recorded · admission needs review",
+      "Your payment has been recorded, but the original reservation has expired. The Academy team needs to resolve your admission before access can be activated. Don’t pay again or start another application for this course.",
+      <>
+        <p className="text-sm text-text-secondary">
+          Contact the Academy team with your application email and payment
+          receipt.
+        </p>
+        <button
+          className={linkStyle}
+          disabled={progressQuery.isFetching}
+          onClick={() => void refetchProgress()}
+        >
+          Check admission status
+        </button>
+      </>,
+    );
+  if (
     progress?.nextAction === "access_provisioning" ||
+    paymentReceived ||
+    paymentProcessing ||
     isReturningFromProvider
   ) {
-    const confirmed = progress?.nextAction === "access_provisioning";
+    const confirmed =
+      progress?.nextAction === "access_provisioning" || paymentReceived;
     return panel(
       confirmed
         ? "Payment confirmed · preparing learner access"
@@ -352,8 +471,11 @@ function PaymentContent() {
         </p>
         <button
           className={linkStyle}
-          disabled={progressQuery.isFetching}
-          onClick={() => void refetchProgress()}
+          disabled={progressQuery.isFetching || paymentCheck.isPending}
+          onClick={() => {
+            if (applicationId) paymentCheck.mutate(applicationId);
+            void refetchProgress();
+          }}
         >
           Check again
         </button>
@@ -368,15 +490,44 @@ function PaymentContent() {
       "Reservation window ended",
       "Your application is saved. Check availability to reserve another seat. If you were charged, wait for confirmation before starting another checkout.",
       <>
+        <button
+          className={linkStyle}
+          disabled={paymentCheck.isPending}
+          onClick={() => paymentCheck.mutate(applicationId)}
+        >
+          {paymentCheck.isPending
+            ? "Verifying existing payment…"
+            : "Already paid? Check payment"}
+        </button>
+        {paymentCheck.isError && (
+          <p role="alert" className="text-sm text-status-danger">
+            We couldn’t verify the transaction yet. Don’t make another payment
+            if you were charged; try checking again shortly.
+          </p>
+        )}
+
+        {!paymentCheck.data && (
+          <p className="text-sm text-text-secondary">
+            Check the existing transaction first. Renewal becomes available only
+            if no successful payment is confirmed.
+          </p>
+        )}
         {renewMutation.isError && (
           <p role="alert" className="text-sm text-status-danger">
-            The reservation could not be renewed. Review current availability
-            from your application.
+            The course may no longer accept applications, or its places may be
+            full. Your application is saved. If you paid, check the payment
+            above instead of starting over.
           </p>
         )}
         <button
           className={linkStyle}
-          disabled={renewMutation.isPending}
+          disabled={
+            renewMutation.isPending ||
+            paymentCheck.isPending ||
+            !["not_confirmed", "not_started"].includes(
+              paymentCheck.data?.data.status || "",
+            )
+          }
           onClick={() => renewMutation.mutate(applicationId)}
         >
           {renewMutation.isPending
@@ -551,7 +702,13 @@ function PaymentContent() {
               <button
                 type="button"
                 onClick={() => renewMutation.mutate(applicationId)}
-                disabled={renewMutation.isPending}
+                disabled={
+                  renewMutation.isPending ||
+                  paymentCheck.isPending ||
+                  !["not_confirmed", "not_started"].includes(
+                    paymentCheck.data?.data.status || "",
+                  )
+                }
                 className="mt-5 flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-action-primary px-4 text-xs font-bold text-action-primary-foreground shadow-xs hover:bg-action-primary-hover active:scale-[.98]"
               >
                 {renewMutation.isPending ? (

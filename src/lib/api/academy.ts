@@ -1162,3 +1162,21 @@ export async function listCurriculumVersionReviews(
     { method: "GET", searchParams: params },
   );
 }
+
+export function checkApplicationPayment(
+  applicationId: string,
+): Promise<components["schemas"]["ApplicationPaymentCheckSuccess"]> {
+  return apiClient<components["schemas"]["ApplicationPaymentCheckSuccess"]>(
+    `/v1/academy/applications/${encodeURIComponent(applicationId)}/payment-check`,
+    { method: "POST" },
+  );
+}
+
+export function resolveApplicationPaymentReturn(
+  reference: string,
+): Promise<components["schemas"]["ApplicationPaymentReturnSuccess"]> {
+  return apiClient<components["schemas"]["ApplicationPaymentReturnSuccess"]>(
+    "/v1/academy/applications/payment-return",
+    { searchParams: { reference } },
+  );
+}

@@ -92,3 +92,7 @@ Admin and Academy now use separate opaque HttpOnly cookies selected by the Gatew
 Email-link confirmation is a single-use action outside the query cache. A bounded memory-only confirmation attempt prevents component remounts from re-consuming a link; tokens are not query keys or browser storage. Anonymous GET /v1/auth/me responses do not invalidate admissions work. Protected Identity expiration still clears account caches through the transport event, and genuine invalid/expired-link responses remain distinct from service/origin failures.
 
 Learning goals in application step 3 are optional. Empty goals do not block review or submission; supplied text is limited to 2,000 characters. Course installment availability comes from the public course installmentTerms, which administrators can configure before teaching starts.
+
+### Verified payment return and account entry
+
+The payment callback resolves its reference through an authenticated, caller-owned server lookup and checks existing provider transactions without creating charges. A return URL is not payment proof. New accounts are directed to the enrollment email and password setup; accounts with an active password are directed to sign-in. Expired reservations expose payment verification before renewal, and processing or received payments cannot start another checkout.
