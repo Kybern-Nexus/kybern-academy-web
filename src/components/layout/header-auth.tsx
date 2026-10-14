@@ -8,7 +8,6 @@ import {
   useWorkspaceAccess,
   workspaceHref,
 } from "@/components/auth/workspace-access";
-import type { WorkspaceAccess } from "@/lib/api/auth";
 
 export function HeaderAuth() {
   const { isAuthenticated, user, logout } = useAuth();
@@ -18,9 +17,8 @@ export function HeaderAuth() {
   const labels = {
     learner: "Student portal",
     instructor: "Instructor workspace",
-    admin: "Admin portal",
   };
-  const allowed = (Object.keys(labels) as (keyof WorkspaceAccess)[]).filter(
+  const allowed = (Object.keys(labels) as (keyof typeof labels)[]).filter(
     (key) => access.data?.[key],
   );
   async function signOut() {
@@ -47,10 +45,10 @@ export function HeaderAuth() {
         ) : allowed.length > 1 ? (
           <details className="relative">
             <summary className="academy-outline cursor-pointer text-xs">
-              Workspaces
+              Academy workspaces
             </summary>
             <nav
-              aria-label="Choose workspace"
+              aria-label="Choose Academy workspace"
               className="absolute right-0 top-full z-50 mt-2 w-56 space-y-1 rounded-xl border border-border-default bg-surface-raised p-2 shadow-lg"
             >
               {allowed.map((key) => (
@@ -67,8 +65,8 @@ export function HeaderAuth() {
         ) : access.isPending ? (
           <span className="text-xs text-text-muted">Checking access…</span>
         ) : (
-          <Link href="/learn" className="academy-outline text-xs">
-            Check workspace access
+          <Link href="/login?reauth=1" className="academy-outline text-xs">
+            Sign in to Academy
           </Link>
         )}
         <Button
@@ -77,7 +75,7 @@ export function HeaderAuth() {
           size="sm"
           onClick={() => void signOut()}
           className="px-2 text-text-muted hover:text-text-primary"
-          title="Sign out of Kybern"
+          title="Sign out of Academy"
         >
           <LogOut className="h-4 w-4" aria-hidden="true" />
           <span className="sr-only">{busy ? "Signing out…" : "Sign out"}</span>

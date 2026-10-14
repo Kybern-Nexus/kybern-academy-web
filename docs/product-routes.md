@@ -75,10 +75,14 @@ Private learner/instructor layouts require the server's GET `/v1/auth/workspaces
 projection before mounting workspace content. A learner needs an enrollment;
 an instructor needs the instructor role and active staff status. The Admin app
 uses the corresponding admin flag. Accounts with multiple roles see explicit
-workspace links; an unrelated sign-in shows an access explanation and a working
+Academy workspace links; an unrelated sign-in shows an access explanation and a working
 sign-out action rather than an empty student/instructor shell.
 
 GET `/v1/auth/csrf` recovers a session-bound token from a trusted frontend origin.
 Tokens stay in memory, including after a reload. Protected browser mutations
 retry only once for Gateway CSRF rejection. Successful sign-out cancels pending
-queries and clears account caches; window focus revalidates shared sessions.
+queries and clears account caches; window focus revalidates the current app session.
+
+## Independent app sessions
+
+Admin and Academy now use separate opaque HttpOnly cookies selected by the Gateway from the exact configured trusted request Origin. Login, session recovery, refresh and logout affect only the originating app. There is no fallback to the former shared cookie. Student and instructor workspaces share the Academy session and still require their own server-reported access. Public Academy navigation lists only Academy workspaces. Users must sign in once per app after the change; no browser-history deletion is necessary.
