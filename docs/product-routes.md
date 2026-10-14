@@ -86,3 +86,7 @@ queries and clears account caches; window focus revalidates the current app sess
 ## Independent app sessions
 
 Admin and Academy now use separate opaque HttpOnly cookies selected by the Gateway from the exact configured trusted request Origin. Login, session recovery, refresh and logout affect only the originating app. There is no fallback to the former shared cookie. Student and instructor workspaces share the Academy session and still require their own server-reported access. Public Academy navigation lists only Academy workspaces. Users must sign in once per app after the change; no browser-history deletion is necessary.
+
+### Admissions confirmation lifecycle
+
+Email-link confirmation is a single-use action outside the query cache. A bounded memory-only confirmation attempt prevents component remounts from re-consuming a link; tokens are not query keys or browser storage. Anonymous GET /v1/auth/me responses do not invalidate admissions work. Protected Identity expiration still clears account caches through the transport event, and genuine invalid/expired-link responses remain distinct from service/origin failures.

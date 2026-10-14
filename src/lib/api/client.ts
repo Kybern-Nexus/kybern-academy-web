@@ -182,8 +182,9 @@ export async function apiClient<T>(
 
     if (
       response.status === 401 &&
-      !normalizedPath.includes("/v1/auth/login") &&
-      !normalizedPath.includes("/v1/auth/logout")
+      needsSessionCSRF(normalizedPath) &&
+      normalizedPath !== "/v1/auth/me" &&
+      normalizedPath !== "/v1/auth/logout"
     ) {
       clearCsrfToken();
       notifySessionExpired();
