@@ -1,11 +1,12 @@
 import { env } from "@/lib/env";
 import { parseErrorResponse } from "@/lib/errors";
-import { getCsrfToken, clearCsrfToken } from "@/lib/auth/csrf";
+import { getCsrfToken, clearCsrfToken, setCsrfToken } from "@/lib/auth/csrf";
 import { notifySessionExpired } from "@/lib/auth/session-event";
 
 export type HttpMethod = "GET" | "POST" | "PATCH" | "PUT" | "DELETE";
 
 export interface ApiRequestOptions {
+  csrfRetried?: boolean;
   responseType?: "json" | "blob";
   method?: HttpMethod;
   body?: unknown;
@@ -13,6 +14,58 @@ export interface ApiRequestOptions {
   idempotencyKey?: string;
   headers?: Record<string, string>;
   searchParams?: Record<string, string | number | boolean | undefined | null>;
+}
+
+let recoveringCSRF: Promise<string> | null = null;
+export function recoverBrowserCSRF(): Promise<string> {
+  if (!recoveringCSRF) {
+    recoveringCSRF = apiClient<
+      import("./schema").components["schemas"]["BrowserCSRFSuccess"]
+    >("/v1/auth/csrf")
+      .then((result) => {
+        setCsrfToken(result.data.csrfToken);
+        return result.data.csrfToken;
+      })
+      .finally(() => {
+        recoveringCSRF = null;
+      });
+  }
+  return recoveringCSRF;
+}
+const recoveringApplicationCSRF = new Map<string, Promise<string>>();
+function applicationAudience(path: string): "auto" | "applicant" | null {
+  if (path === "/v1/academy/application-access/logout") return "applicant";
+  if (
+    path.startsWith("/v1/academy/applications/") ||
+    path.startsWith("/v1/academy/enrollments/")
+  )
+    return "auto";
+  return null;
+}
+function recoverApplicationCSRF(
+  audience: "auto" | "applicant",
+): Promise<string> {
+  const existing = recoveringApplicationCSRF.get(audience);
+  if (existing) return existing;
+  const pending = apiClient<
+    import("./schema").components["schemas"]["BrowserCSRFSuccess"]
+  >("/v1/academy/application-access/csrf", { searchParams: { audience } })
+    .then((result) => result.data.csrfToken)
+    .finally(() => recoveringApplicationCSRF.delete(audience));
+  recoveringApplicationCSRF.set(audience, pending);
+  return pending;
+}
+function needsSessionCSRF(path: string): boolean {
+  return ![
+    "/v1/auth/login",
+    "/v1/auth/password-reset/",
+    "/v1/auth/password-setup/",
+    "/v1/auth/email-verification/",
+    "/v1/identity/invitations/accept",
+    "/v1/academy/application-access/",
+    "/v1/academy/applications/",
+    "/v1/academy/enrollments/",
+  ].some((prefix) => path.startsWith(prefix));
 }
 
 function generateRequestId(): string {
@@ -73,11 +126,21 @@ export async function apiClient<T>(
 
   const isMutating = ["POST", "PUT", "PATCH", "DELETE"].includes(method);
 
-  if (isMutating) {
-    const csrfToken = getCsrfToken();
-    if (csrfToken) {
-      headers["X-CSRF-Token"] = csrfToken;
+  const hasCustomCSRF = Object.keys(customHeaders).some(
+    (key) => key.toLowerCase() === "x-csrf-token",
+  );
+  const applicantAudience = applicationAudience(normalizedPath);
+  let requestCSRF = getCsrfToken();
+  if (isMutating && !hasCustomCSRF) {
+    if (applicantAudience) {
+      // Resolve the cookie audience for this request without replacing the Identity nonce.
+      requestCSRF = await recoverApplicationCSRF(applicantAudience);
+    } else if (needsSessionCSRF(normalizedPath) && !requestCSRF) {
+      requestCSRF = await recoverBrowserCSRF();
     }
+  }
+  if (isMutating) {
+    if (requestCSRF && !hasCustomCSRF) headers["X-CSRF-Token"] = requestCSRF;
     if (idempotencyKey) {
       headers["X-Idempotency-Key"] = idempotencyKey;
     }
@@ -103,6 +166,20 @@ export async function apiClient<T>(
 
   if (!response.ok) {
     const error = await parseErrorResponse(response, requestId);
+    if (
+      error.code === "CSRF_VALIDATION_FAILED" &&
+      isMutating &&
+      (needsSessionCSRF(normalizedPath) || applicantAudience !== null) &&
+      !options.csrfRetried &&
+      !hasCustomCSRF
+    ) {
+      if (!applicantAudience) {
+        clearCsrfToken();
+        await recoverBrowserCSRF();
+      }
+      return apiClient<T>(path, { ...options, csrfRetried: true });
+    }
+
     if (
       response.status === 401 &&
       !normalizedPath.includes("/v1/auth/login") &&

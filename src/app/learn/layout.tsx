@@ -1,4 +1,8 @@
 "use client";
+import {
+  WorkspaceGate,
+  WorkspaceSwitcher,
+} from "@/components/auth/workspace-access";
 import { BrandLogo } from "@/components/brand/brand-logo";
 import { useMobileNavigation } from "@/hooks/use-mobile-navigation";
 import { SessionRecovery } from "@/components/feedback/session-recovery";
@@ -56,6 +60,13 @@ const account = [
   { name: "Notifications", href: "/learn/notifications", icon: Bell },
 ];
 export default function Layout({ children }: { children: React.ReactNode }) {
+  return (
+    <WorkspaceGate workspace="learner">
+      <LearnerLayout>{children}</LearnerLayout>
+    </WorkspaceGate>
+  );
+}
+function LearnerLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const auth = useAuth();
@@ -221,6 +232,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
           <nav className="space-y-1">{renderNav(account)}</nav>
         </div>
         <div className="border-t border-border-default p-4">
+          <WorkspaceSwitcher current="learner" />
           <Link
             href="/learn/settings"
             className="flex items-center gap-3 rounded-xl border border-border-default p-3"

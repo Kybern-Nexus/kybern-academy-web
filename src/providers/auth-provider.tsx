@@ -66,6 +66,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
     },
     retry: false,
+    refetchOnWindowFocus: "always",
     staleTime: 60 * 1000,
   });
 

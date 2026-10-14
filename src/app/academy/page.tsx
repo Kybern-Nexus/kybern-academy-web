@@ -1,3 +1,5 @@
+import { canApplyToCourse } from "@/lib/course-admissions";
+import { CourseApplicationAction } from "@/components/academy/course-application-action";
 import Link from "next/link";
 import { connection } from "next/server";
 import { PageHeader } from "@/components/ui/page-header";
@@ -70,7 +72,7 @@ export default async function AcademyCataloguePage() {
   return (
     <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-10 md:py-16">
       <PageHeader
-        title="Academy Cohort & Course Catalogue"
+        title="Academy programmes"
         description="Find your programme, explore the course details, and choose your next step."
         breadcrumbs={
           <div className="flex items-center gap-2 text-xs text-text-muted">
@@ -94,7 +96,7 @@ export default async function AcademyCataloguePage() {
       <div className="mt-10">
         {catalogue.length === 0 ? (
           <EmptyState
-            title="No cohorts currently open for enrollment"
+            title="No published programmes yet"
             description="Check back for the next admissions cycle."
             action={
               <Link href="/apply">
@@ -107,7 +109,9 @@ export default async function AcademyCataloguePage() {
         ) : (
           <div className="space-y-12">
             {catalogue.map(({ cohort, courses }) => {
-              const isAccepting = cohort.status === "accepting_applications";
+              const isAccepting = courses.some((course) =>
+                canApplyToCourse(course, cohort),
+              );
 
               return (
                 <article
@@ -127,7 +131,7 @@ export default async function AcademyCataloguePage() {
                         >
                           {isAccepting
                             ? "Accepting Applications"
-                            : cohort.status}
+                            : "Applications closed"}
                         </StatusBadge>
                       </div>
 
@@ -273,17 +277,10 @@ export default async function AcademyCataloguePage() {
                                   )}
                                 </div>
 
-                                <Link
-                                  href={`/apply?cohort=${cohort.id}&course=${course.id}`}
-                                >
-                                  <Button variant="primary" size="sm">
-                                    <span>Select</span>
-                                    <ArrowRight
-                                      className="h-3 w-3 ml-1"
-                                      aria-hidden="true"
-                                    />
-                                  </Button>
-                                </Link>
+                                <CourseApplicationAction
+                                  course={course}
+                                  cohort={cohort}
+                                />
                               </div>
                             </div>
                           );

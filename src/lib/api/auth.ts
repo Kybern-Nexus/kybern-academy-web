@@ -1,4 +1,5 @@
-import { apiClient } from "@/lib/api/client";
+import { isAuthError } from "@/lib/errors";
+import { apiClient, recoverBrowserCSRF } from "@/lib/api/client";
 import { setCsrfToken, clearCsrfToken } from "@/lib/auth/csrf";
 import type { components } from "@/lib/api/schema";
 
@@ -65,6 +66,7 @@ export async function getCurrentUser(): Promise<CurrentUserData> {
   const result = await apiClient<CurrentUserSuccess>("/v1/auth/me", {
     method: "GET",
   });
+  await recoverBrowserCSRF();
   return result.data;
 }
 
@@ -77,9 +79,11 @@ export async function logout(): Promise<void> {
     await apiClient<void>("/v1/auth/logout", {
       method: "POST",
     });
-  } finally {
-    clearCsrfToken();
+  } catch (error) {
+    if (isAuthError(error)) clearCsrfToken();
+    throw error;
   }
+  clearCsrfToken();
 }
 
 /**
@@ -159,4 +163,12 @@ export async function requestPasswordSetup(email: string): Promise<void> {
     method: "POST",
     body: { email },
   });
+}
+
+export type WorkspaceAccess = components["schemas"]["WorkspaceAccess"];
+export async function getWorkspaceAccess(): Promise<WorkspaceAccess> {
+  const result = await apiClient<
+    components["schemas"]["WorkspaceAccessSuccess"]
+  >("/v1/auth/workspaces");
+  return result.data;
 }

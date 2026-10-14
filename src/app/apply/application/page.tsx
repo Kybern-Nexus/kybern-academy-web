@@ -1,4 +1,5 @@
 "use client";
+import { canApplyToCourse } from "@/lib/course-admissions";
 
 import * as React from "react";
 import { useSearchParams, useRouter } from "next/navigation";
@@ -847,7 +848,12 @@ function ApplicationContent() {
     enabled: !urlCohortId || !urlCourseId,
   });
 
-  const cohorts = cohortsData?.data ?? [];
+  const cohorts = (cohortsData?.data ?? []).filter(
+    (cohort) =>
+      cohort.status === "accepting_applications" &&
+      new Date() >= new Date(cohort.applicationsOpenAt) &&
+      new Date() < new Date(cohort.applicationsCloseAt),
+  );
   const activeCohortId =
     urlCohortId || userSelectedCohortId || cohorts[0]?.id || "";
 
@@ -859,8 +865,18 @@ function ApplicationContent() {
   });
 
   const courses = coursesData?.data ?? [];
+  const availableCourses = courses.filter((course) => {
+    const cohort = cohorts.find((item) => item.id === activeCohortId);
+    return cohort
+      ? canApplyToCourse(course, cohort)
+      : course.applicationsOpen === true;
+  });
   const effectiveCourseId =
-    urlCourseId || userSelectedCourseId || courses[0]?.id || "";
+    urlCourseId ||
+    (availableCourses.some((course) => course.id === userSelectedCourseId)
+      ? userSelectedCourseId
+      : availableCourses[0]?.id) ||
+    "";
 
   // Main application query
   const {
@@ -1016,7 +1032,7 @@ function ApplicationContent() {
                     disabled={
                       isCoursesLoading ||
                       !activeCohortId ||
-                      courses.length === 0
+                      availableCourses.length === 0
                     }
                     onChange={(e) => setUserSelectedCourseId(e.target.value)}
                     className="h-10 w-full rounded-lg border border-border-default bg-surface-raised px-3 text-xs font-normal text-text-primary outline-none focus:border-[#c39a3b]"
@@ -1024,14 +1040,14 @@ function ApplicationContent() {
                     {isCoursesLoading && (
                       <option value="">Loading courses...</option>
                     )}
-                    {!isCoursesLoading && courses.length === 0 && (
+                    {!isCoursesLoading && availableCourses.length === 0 && (
                       <option value="">
                         {activeCohortId
                           ? "No courses available in this cohort"
                           : "Select a cohort first"}
                       </option>
                     )}
-                    {courses.map((crs) => (
+                    {availableCourses.map((crs) => (
                       <option key={crs.id} value={crs.id}>
                         {crs.name} — {formatCurrency(crs.tuitionAmountMinor)}
                       </option>

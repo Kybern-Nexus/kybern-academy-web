@@ -1019,16 +1019,24 @@ function AssignmentForm({
           )}
         </section>
         <label className="block">
-          Assignment position in week
+          Order within this week
           <input
             className="instructor-input mt-1.5"
             type="number"
             min={1}
             max={20}
             required
+            aria-describedby="assignment-order-help"
             value={position}
             onChange={(e) => setPosition(Number(e.target.value))}
           />
+          <span
+            id="assignment-order-help"
+            className="mt-2 block text-xs text-text-muted"
+          >
+            1 is the first assignment in this week, 2 is the second, and so on.
+            This is not the week number.
+          </span>
         </label>
         {save.isError && (
           <p role="alert" className="text-status-danger">

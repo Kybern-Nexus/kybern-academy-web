@@ -67,3 +67,18 @@ submitted application names and graduation/alumni records are separate.
   certificate ID, recorded graduate name, course and award date.
 - Certificate identity/name are graduation snapshots; account profile changes
   and alumni-directory unpublication do not alter the award.
+
+
+## Workspace entry and session recovery
+
+Private learner/instructor layouts require the server's GET `/v1/auth/workspaces`
+projection before mounting workspace content. A learner needs an enrollment;
+an instructor needs the instructor role and active staff status. The Admin app
+uses the corresponding admin flag. Accounts with multiple roles see explicit
+workspace links; an unrelated sign-in shows an access explanation and a working
+sign-out action rather than an empty student/instructor shell.
+
+GET `/v1/auth/csrf` recovers a session-bound token from a trusted frontend origin.
+Tokens stay in memory, including after a reload. Protected browser mutations
+retry only once for Gateway CSRF rejection. Successful sign-out cancels pending
+queries and clears account caches; window focus revalidates shared sessions.

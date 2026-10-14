@@ -1,3 +1,5 @@
+import { CourseApplicationAction } from "@/components/academy/course-application-action";
+import { canApplyToCourse } from "@/lib/course-admissions";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PageHeader } from "@/components/ui/page-header";
@@ -49,7 +51,9 @@ export default async function CohortDetailPage({ params }: CohortPageProps) {
     throw new Error("Course details could not be loaded. Please try again.");
   }
 
-  const isAccepting = cohort.status === "accepting_applications";
+  const isAccepting = courses.some((course) =>
+    canApplyToCourse(course, cohort),
+  );
 
   return (
     <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-10 md:py-16">
@@ -70,12 +74,18 @@ export default async function CohortDetailPage({ params }: CohortPageProps) {
           </div>
         }
         actions={
-          <Link href={`/apply?cohort=${cohort.id}`}>
-            <Button variant="primary">
-              <span>Apply for Cohort</span>
-              <ArrowRight className="h-4 w-4 ml-1" aria-hidden="true" />
+          courses.some((item) => canApplyToCourse(item, cohort)) ? (
+            <Link href={`/apply?cohort=${cohort.id}`}>
+              <Button variant="primary">
+                <span>Apply for Cohort</span>
+                <ArrowRight className="h-4 w-4 ml-1" aria-hidden="true" />
+              </Button>
+            </Link>
+          ) : (
+            <Button disabled variant="secondary">
+              Applications closed
             </Button>
-          </Link>
+          )
         }
       />
 
@@ -165,17 +175,10 @@ export default async function CohortDetailPage({ params }: CohortPageProps) {
                           Admission includes live lectures, graded code reviews
                           & capstone defense.
                         </span>
-                        <Link
-                          href={`/apply?cohort=${cohort.id}&course=${course.id}`}
-                        >
-                          <Button variant="primary" size="sm">
-                            <span>Apply for this course</span>
-                            <ArrowRight
-                              className="h-3.5 w-3.5 ml-1"
-                              aria-hidden="true"
-                            />
-                          </Button>
-                        </Link>
+                        <CourseApplicationAction
+                          course={course}
+                          cohort={cohort}
+                        />
                       </div>
                     </div>
                   );
@@ -197,7 +200,9 @@ export default async function CohortDetailPage({ params }: CohortPageProps) {
                   status={isAccepting ? "success" : "neutral"}
                   size="md"
                 >
-                  {isAccepting ? "Accepting Applications" : cohort.status}
+                  {isAccepting
+                    ? "Accepting Applications"
+                    : "Applications closed"}
                 </StatusBadge>
               </div>
             </div>
@@ -239,12 +244,21 @@ export default async function CohortDetailPage({ params }: CohortPageProps) {
                 Applications are reviewed on a rolling basis. Early submission
                 secures seat reservations upon admission approval.
               </p>
-              <Link href={`/apply?cohort=${cohort.id}`} className="block pt-2">
-                <Button variant="primary" size="lg" className="w-full">
-                  <span>Start Admission Process</span>
-                  <ArrowRight className="h-4 w-4 ml-1" aria-hidden="true" />
+              {courses.some((item) => canApplyToCourse(item, cohort)) ? (
+                <Link
+                  href={`/apply?cohort=${cohort.id}`}
+                  className="block pt-2"
+                >
+                  <Button variant="primary" size="lg" className="w-full">
+                    <span>Start Admission Process</span>
+                    <ArrowRight className="h-4 w-4 ml-1" aria-hidden="true" />
+                  </Button>
+                </Link>
+              ) : (
+                <Button disabled variant="secondary">
+                  Applications closed
                 </Button>
-              </Link>
+              )}
             </div>
           </div>
         </div>

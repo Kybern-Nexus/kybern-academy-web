@@ -1,4 +1,6 @@
 "use client";
+import { canApplyToCourse } from "@/lib/course-admissions";
+import { CourseApplicationAction } from "@/components/academy/course-application-action";
 
 import * as React from "react";
 import Link from "next/link";
@@ -538,7 +540,9 @@ export default function HomePage() {
                         <span
                           className={`rounded-md ${theme.badgeBg} px-2 py-0.5 text-[9px] font-semibold ${theme.badgeColor}`}
                         >
-                          Applications open
+                          {canApplyToCourse(course, cohort)
+                            ? "Applications open"
+                            : "Applications closed"}
                         </span>
                       </div>
 
@@ -571,12 +575,11 @@ export default function HomePage() {
                           >
                             Details <ArrowUpRight className="h-3 w-3" />
                           </button>
-                          <Link
-                            href={`/apply?cohort=${cohort.id}&course=${course.id}`}
-                            className="inline-flex items-center gap-1 text-[11px] font-bold bg-[#c39a3b] text-[#20231f] px-3 py-1.5 rounded-lg hover:bg-[#d0a94e] shadow-2xs"
-                          >
-                            Apply
-                          </Link>
+                          <CourseApplicationAction
+                            course={course}
+                            cohort={cohort}
+                            label="Apply"
+                          />
                         </div>
                       </div>
                     </div>
@@ -966,12 +969,12 @@ export default function HomePage() {
               >
                 Keep exploring
               </button>
-              <Link
-                href={`/apply?cohort=${selectedItem.cohort.id}&course=${selectedItem.course.id}`}
-                className="h-11 flex-1 inline-flex items-center justify-center rounded-lg bg-[#c39a3b] text-xs font-bold text-[#20231f] hover:bg-[#d0a94e] shadow-xs transition-colors"
-              >
-                Start application
-              </Link>
+              <CourseApplicationAction
+                course={selectedItem.course}
+                cohort={selectedItem.cohort}
+                label="Start application"
+                className="flex-1"
+              />
             </div>
           </div>
         </div>

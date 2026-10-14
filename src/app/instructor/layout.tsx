@@ -1,4 +1,8 @@
 "use client";
+import {
+  WorkspaceGate,
+  WorkspaceSwitcher,
+} from "@/components/auth/workspace-access";
 import { BrandLogo } from "@/components/brand/brand-logo";
 import { useMobileNavigation } from "@/hooks/use-mobile-navigation";
 import { SessionRecovery } from "@/components/feedback/session-recovery";
@@ -21,6 +25,13 @@ import {
   ExternalLink,
 } from "lucide-react";
 export default function Layout({ children }: { children: React.ReactNode }) {
+  return (
+    <WorkspaceGate workspace="instructor">
+      <InstructorLayout>{children}</InstructorLayout>
+    </WorkspaceGate>
+  );
+}
+function InstructorLayout({ children }: { children: React.ReactNode }) {
   const auth = useAuth(),
     router = useRouter(),
     path = usePathname();
@@ -149,6 +160,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
           </div>
         </div>
         <div className="border-t border-border-default p-4">
+          <WorkspaceSwitcher current="instructor" />
           <p className="truncate text-sm font-semibold">
             <AccountName fallback={auth.user?.email ?? ""} />
           </p>

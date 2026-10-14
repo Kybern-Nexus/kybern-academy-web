@@ -138,7 +138,7 @@ export type NotificationReadAllSuccess =
 import { clearCsrfToken } from "@/lib/auth/csrf";
 
 /**
- * List cohorts currently accepting applications.
+ * List public intakes with published courses, including closed registration.
  * GET /v1/academy/cohorts
  */
 export async function listOpenCohorts(params?: {
@@ -165,7 +165,7 @@ export async function getCohortById(
 }
 
 /**
- * List published, positively priced courses in an open cohort.
+ * List published, positively priced courses, including closed registration.
  * GET /v1/academy/cohorts/{cohortID}/courses
  */
 export async function listOpenCohortCourses(
