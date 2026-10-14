@@ -1140,3 +1140,11 @@ export async function readAssignmentFile(
     },
   );
 }
+
+/** Private, exact-version review history, newest decisions first. */
+export async function listCurriculumVersionReviews(versionId: string, params?: { limit?: number; offset?: number }): Promise<components["schemas"]["CurriculumReviewListSuccess"]> {
+  return apiClient<components["schemas"]["CurriculumReviewListSuccess"]>(
+    `/v1/academy/curricula/${encodeURIComponent(versionId)}/reviews`,
+    { method: "GET", searchParams: params },
+  );
+}

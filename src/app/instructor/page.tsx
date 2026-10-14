@@ -40,10 +40,17 @@ export default function InstructorOverviewPage() {
     error: cohortsError,
     refetch: refetchCohorts,
   } = useQuery({
-    queryKey: ["academy", "cohorts"],
+    queryKey: ["teaching", "overview", "cohorts"],
     queryFn: async () => {
-      const res = await listTeachingCohorts();
-      return res.data || [];
+      const items: Awaited<ReturnType<typeof listTeachingCohorts>>["data"] = [];
+      let offset = 0;
+      while (true) {
+        const page = await listTeachingCohorts({ limit: 100, offset });
+        items.push(...page.data);
+        offset += page.data.length;
+        if (page.data.length === 0 || offset >= page.meta.total) break;
+      }
+      return items;
     },
     enabled: isAuthenticated,
   });
@@ -57,7 +64,7 @@ export default function InstructorOverviewPage() {
     error: coursesError,
     refetch: refetchCourses,
   } = useQuery({
-    queryKey: ["academy", "cohort", effectiveCohortId, "courses"],
+    queryKey: ["teaching", "overview", "cohort", effectiveCohortId, "courses"],
     queryFn: async () => {
       const res = await listTeachingCourses(effectiveCohortId);
       return res.data || [];
@@ -68,6 +75,27 @@ export default function InstructorOverviewPage() {
   const effectiveCourseId = selectedCourseId || courses?.[0]?.id || "";
 
   const activeCourse = courses?.find((c) => c.id === effectiveCourseId);
+
+  const assignedCourseCount = useQuery({
+    queryKey: [
+      "teaching",
+      "assigned-course-count",
+      cohorts?.map((cohort) => cohort.id),
+    ],
+    enabled: isAuthenticated && Boolean(cohorts),
+    queryFn: async () => {
+      const totals = await Promise.all(
+        (cohorts || []).map(async (cohort) => {
+          const page = await listTeachingCourses(cohort.id, {
+            limit: 1,
+            offset: 0,
+          });
+          return page.meta.total;
+        }),
+      );
+      return totals.reduce((sum, total) => sum + total, 0);
+    },
+  });
 
   // Query upcoming class sessions for selected course
   const {
@@ -180,6 +208,7 @@ export default function InstructorOverviewPage() {
         coursesError ||
         sessionsError ||
         labsError ||
+        assignedCourseCount.error ||
         report.error) && (
         <QueryState
           pending={false}
@@ -188,6 +217,7 @@ export default function InstructorOverviewPage() {
             coursesError ||
             sessionsError ||
             labsError ||
+            assignedCourseCount.error ||
             report.error
           }
           retry={() => {
@@ -196,6 +226,7 @@ export default function InstructorOverviewPage() {
             void refetchSessions();
             void refetchLabs();
             void report.refetch();
+            void assignedCourseCount.refetch();
           }}
         >
           {null}
@@ -203,7 +234,15 @@ export default function InstructorOverviewPage() {
       )}
       <section className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         {[
-          ["Assigned courses", "—", "Assignment totals are unavailable"],
+          [
+            "Assigned courses",
+            assignedCourseCount.data ?? "—",
+            assignedCourseCount.isError
+              ? "Unable to load assignments. Retry above."
+              : assignedCourseCount.isPending
+                ? "Loading your assigned courses…"
+                : "Across all your assigned cohorts",
+          ],
           [
             "Learners in your courses",
             metrics?.activeEnrollments ?? "—",

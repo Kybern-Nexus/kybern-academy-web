@@ -16,6 +16,7 @@ import {
   createCurriculum,
   listCourseCurricula,
   getCurriculumContent,
+  listCurriculumVersionReviews,
   replaceCurriculumContent,
   submitCurriculum,
   type CurriculumContent,
@@ -105,19 +106,20 @@ function CurriculumStudio() {
               "Design your course’s weekly learning path."}
           </p>
         </div>
-        {(!versionId || content.data?.data.version.status === "approved") && !versions.isPending && (
-          <button
-            className="academy-outline"
-            disabled={!selection.courseId || create.isPending}
-            onClick={() => create.mutate()}
-          >
-            {create.isPending
-              ? "Creating…"
-              : versionId
-                ? "Start a new version"
-                : "Create curriculum draft"}
-          </button>
-        )}
+        {(!versionId || content.data?.data.version.status === "approved") &&
+          !versions.isPending && (
+            <button
+              className="academy-outline"
+              disabled={!selection.courseId || create.isPending}
+              onClick={() => create.mutate()}
+            >
+              {create.isPending
+                ? "Creating…"
+                : versionId
+                  ? "Start a new version"
+                  : "Create curriculum draft"}
+            </button>
+          )}
       </div>
       {create.isError && (
         <p role="alert" className="mb-4 text-xs text-status-danger">
@@ -130,7 +132,10 @@ function CurriculumStudio() {
         (selection.cohortId && selection.courses.isPending) ? (
         <LoadingState />
       ) : versions.isError ? (
-        <ErrorState title="Unable to load curriculum versions" onRetry={() => void versions.refetch()} />
+        <ErrorState
+          title="Unable to load curriculum versions"
+          onRetry={() => void versions.refetch()}
+        />
       ) : versions.isPending || (versionId && content.isPending) ? (
         <LoadingState />
       ) : content.isError ? (
@@ -204,6 +209,24 @@ function CurriculumEditor({
     description: "",
   });
   const version = content?.version;
+  const [reviewOffset, setReviewOffset] = useState(0);
+  const reviews = useQuery({
+    queryKey: [
+      "academy",
+      "curriculum",
+      version?.id,
+      "reviews",
+      version?.latestReviewId,
+      reviewOffset,
+    ],
+    queryFn: () =>
+      listCurriculumVersionReviews(version!.id, {
+        limit: 10,
+        offset: reviewOffset,
+      }),
+    enabled: Boolean(version),
+    refetchInterval: 60_000,
+  });
   const [snapshotTime, setSnapshotTime] = useState(
     content?.version.updatedAt || "",
   );
@@ -365,7 +388,9 @@ function CurriculumEditor({
                 <span className="min-w-0 flex-1 truncate text-xs sm:text-sm">
                   {w.title || "Untitled week"}
                 </span>
-                <small className="text-xs text-text-muted">{w.materials?.length || 0}</small>
+                <small className="text-xs text-text-muted">
+                  {w.materials?.length || 0}
+                </small>
               </button>
             ))}
           </nav>
@@ -479,7 +504,9 @@ function CurriculumEditor({
                     >
                       <FileText className="h-4 w-4 shrink-0 text-text-accent" />
                       <div className="min-w-0 flex-1">
-                        <b className="block text-sm font-semibold text-text-primary">{m.title}</b>
+                        <b className="block text-sm font-semibold text-text-primary">
+                          {m.title}
+                        </b>
                         <a
                           href={m.url}
                           target="_blank"
@@ -509,7 +536,9 @@ function CurriculumEditor({
                   ))
                 ) : (
                   <div className="p-7 text-center">
-                    <b className="text-sm font-semibold">No materials for this week</b>
+                    <b className="text-sm font-semibold">
+                      No materials for this week
+                    </b>
                     <p className="mt-1 text-xs text-text-muted">
                       Add a link, video, document, or repository for learners.
                     </p>
@@ -537,9 +566,7 @@ function CurriculumEditor({
         </section>
         <aside className="space-y-4 xl:sticky xl:top-24 self-start">
           <section className="academy-card p-4 sm:p-5">
-            <h2 className="font-display text-base font-bold">
-              Review status
-            </h2>
+            <h2 className="font-display text-base font-bold">Review status</h2>
             <p className="mt-1 text-xs text-text-muted">
               Current curriculum version.
             </p>
@@ -567,6 +594,87 @@ function CurriculumEditor({
               <p className="mt-4 text-xs text-text-muted">
                 No version available.
               </p>
+            )}
+          </section>
+          <section
+            className="academy-card p-4 sm:p-5"
+            aria-label="Curriculum review feedback"
+          >
+            <h2 className="font-display text-base font-bold">
+              Reviewer feedback
+            </h2>
+            <p className="mt-1 text-xs text-text-muted">
+              Admin decisions and comments for this version, newest first.
+            </p>
+            {reviews.isPending ? (
+              <p className="mt-4 text-sm text-text-muted" role="status">
+                Loading feedback…
+              </p>
+            ) : reviews.isError ? (
+              <div className="mt-4 space-y-3" role="alert">
+                <p className="text-sm text-text-muted">
+                  We couldn’t load the review comments.
+                </p>
+                <button
+                  className="academy-outline"
+                  onClick={() => void reviews.refetch()}
+                >
+                  Try again
+                </button>
+              </div>
+            ) : !reviews.data?.data.length ? (
+              <p className="mt-4 text-sm text-text-muted">
+                {version?.latestReviewId
+                  ? "No review comments are available on this page."
+                  : "No reviews yet. Feedback will appear here after an administrator reviews this version."}
+              </p>
+            ) : (
+              <ol className="mt-4 space-y-4">
+                {reviews.data.data.map((review) => (
+                  <li
+                    key={review.id}
+                    className="rounded-lg border border-border-default bg-surface-soft p-4"
+                  >
+                    <p className="text-sm font-semibold">
+                      {review.decision === "changes_requested"
+                        ? "Changes requested"
+                        : "Approved"}
+                    </p>
+                    <p className="mt-1 text-xs text-text-muted">
+                      <time dateTime={review.decidedAt}>
+                        {new Date(review.decidedAt).toLocaleString()}
+                      </time>{" "}
+                      · Curriculum administrator
+                    </p>
+                    <p className="mt-3 whitespace-pre-wrap break-words text-sm leading-relaxed">
+                      {review.feedback || "No written comment was provided."}
+                    </p>
+                  </li>
+                ))}
+              </ol>
+            )}
+            {reviews.data && reviews.data.meta.total > 10 && (
+              <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
+                <button
+                  className="academy-outline"
+                  disabled={reviewOffset === 0 || reviews.isFetching}
+                  onClick={() =>
+                    setReviewOffset(Math.max(0, reviewOffset - 10))
+                  }
+                >
+                  Newer
+                </button>
+                <button
+                  className="academy-outline"
+                  disabled={
+                    reviewOffset + 10 >= reviews.data.meta.total ||
+                    reviews.isFetching
+                  }
+                  onClick={() => setReviewOffset(reviewOffset + 10)}
+                >
+                  Older
+                </button>
+              </div>
             )}
           </section>
           <section className="academy-card p-4 sm:p-5">

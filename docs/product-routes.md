@@ -39,7 +39,7 @@ This document tracks the route map and implementation phases for `kybern-academy
 - `/instructor/notifications` — Private activity inbox and versioned notification preferences.
 - `/instructor/settings` — Editable basic account names, sign-in identity, password-reset request, and browser sign-out.
 
-Course reports use the existing instructor-authorized reporting routes, requiring `academy.reporting.read` and an active assignment for the exact course. The public catalogue is not evidence of an instructor assignment; authorized teaching discovery uses `/v1/academy/teaching/cohorts` and `/v1/academy/teaching/cohorts/{cohortId}/courses`. Curriculum version discovery uses `/v1/academy/courses/{courseId}/curricula`.
+Course reports use the existing instructor-authorized reporting routes, requiring `academy.reporting.read` and an active assignment for the exact course. The public catalogue is not evidence of an instructor assignment; authorized teaching discovery uses `/v1/academy/teaching/cohorts` and `/v1/academy/teaching/cohorts/{cohortId}/courses`. Curriculum version discovery uses `/v1/academy/courses/{courseId}/curricula`. Private review feedback uses `/v1/academy/curricula/{versionId}/reviews`; the studio displays decisions, comments, and timestamps per version. The overview counts assigned courses across all teaching cohorts, including paginated cohort discovery, using teaching-course totals.
 
 - `/accept-invitation` — Academy-owned instructor invitation acceptance and first credential setup. The administrator portal only initiates the invitation; Academy handles acceptance, sign-in, and first-login password change.
 
