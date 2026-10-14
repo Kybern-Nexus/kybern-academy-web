@@ -184,9 +184,9 @@ function ApplicationForm({
 
   const validateStep3 = (): boolean => {
     const errors: Record<string, string> = {};
-    if (!formData.learningGoal.trim() || formData.learningGoal.length < 20) {
+    if ((formData.learningGoal || "").length > 2000) {
       errors.learningGoal =
-        "Please share your learning goals (minimum 20 characters).";
+        "Please keep your goals to 2,000 characters or fewer.";
     }
     setStepErrors(errors);
     return Object.keys(errors).length === 0;
@@ -551,9 +551,11 @@ function ApplicationForm({
             </div>
 
             <label className="block text-xs font-semibold text-text-primary">
-              Your goals
+              Your goals{" "}
+              <span className="font-normal text-text-muted">(optional)</span>
               <textarea
                 rows={4}
+                maxLength={2000}
                 value={formData.learningGoal}
                 onChange={(e) =>
                   handleFieldChange("learningGoal", e.target.value)
@@ -733,7 +735,9 @@ function ApplicationForm({
                     {formData.currentRole} · {formData.experienceLevel}
                   </p>
                   <p className="mt-1 max-w-lg text-xs italic leading-relaxed text-text-secondary">
-                    “{formData.learningGoal}”
+                    {formData.learningGoal?.trim()
+                      ? `“${formData.learningGoal}”`
+                      : "Goals not provided (optional)"}
                   </p>
                 </div>
                 <button
