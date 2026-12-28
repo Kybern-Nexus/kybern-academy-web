@@ -1,12 +1,7 @@
 "use client";
 
 import * as React from "react";
-import {
-  QueryClient,
-  QueryClientProvider,
-  MutationCache,
-  QueryCache,
-} from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { isKybernApiError } from "@/lib/errors";
 import { subscribeToSessionExpired } from "@/lib/auth/session-event";
 
@@ -21,20 +16,8 @@ function handleSessionExpired(client: QueryClient) {
 
 function makeQueryClient(): QueryClient {
   const client: QueryClient = new QueryClient({
-    queryCache: new QueryCache({
-      onError: (error) => {
-        if (isKybernApiError(error) && error.status === 401) {
-          handleSessionExpired(client);
-        }
-      },
-    }),
-    mutationCache: new MutationCache({
-      onError: (error) => {
-        if (isKybernApiError(error) && error.status === 401) {
-          handleSessionExpired(client);
-        }
-      },
-    }),
+    // The API transport reports Identity expiration only for protected requests.
+    // A public token error or anonymous account check must not purge admissions.
     defaultOptions: {
       queries: {
         staleTime: 60 * 1000, // 1 minute default stale time for read queries

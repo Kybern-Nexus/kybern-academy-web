@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { useEffect } from "react";
 import {
   cleanup,
   fireEvent,
@@ -6,8 +7,13 @@ import {
   screen,
   waitFor,
 } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import {
+  QueryClient,
+  QueryClientProvider,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { AuthProvider, useAuth } from "./auth-provider";
+import { QueryProvider } from "./query-provider";
 import * as api from "@/lib/api/auth";
 import { notifySessionExpired } from "@/lib/auth/session-event";
 import { KybernApiError } from "@/lib/errors";
@@ -101,18 +107,32 @@ describe("Academy session recovery and isolation", () => {
     expect(await screen.findByText("Signed out")).toBeInTheDocument();
   });
   it("clears every cached account query when the session expires", async () => {
-    const client = mount();
+    let client: QueryClient;
+    function Account() {
+      const accountClient = useQueryClient();
+      useEffect(() => {
+        client = accountClient;
+      }, [accountClient]);
+      return <Consumer />;
+    }
+    render(
+      <QueryProvider>
+        <AuthProvider>
+          <Account />
+        </AuthProvider>
+      </QueryProvider>,
+    );
     await screen.findByText("Signed in");
-    client.setQueryData(["assignment", "private"], {
+    client!.setQueryData(["assignment", "private"], {
       feedback: "Synthetic feedback",
     });
-    client.setQueryData(["certificate", "private"], {
+    client!.setQueryData(["certificate", "private"], {
       name: "Synthetic learner",
     });
     notifySessionExpired();
     await screen.findByText("Signed out");
-    expect(client.getQueryData(["assignment", "private"])).toBeUndefined();
-    expect(client.getQueryData(["certificate", "private"])).toBeUndefined();
+    expect(client!.getQueryData(["assignment", "private"])).toBeUndefined();
+    expect(client!.getQueryData(["certificate", "private"])).toBeUndefined();
   });
   it("clears the previous account cache before completing a new login", async () => {
     vi.mocked(api.login).mockResolvedValue({

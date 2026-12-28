@@ -1,15 +1,9 @@
 "use client";
 
-import React, {
-  createContext,
-  useContext,
-  useCallback,
-  useMemo,
-  useEffect,
-} from "react";
+import React, { createContext, useContext, useCallback, useMemo } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { isAuthError } from "@/lib/errors";
-import { subscribeToSessionExpired } from "@/lib/auth/session-event";
+import { notifySessionExpired } from "@/lib/auth/session-event";
 import {
   getCurrentUser,
   login as apiLogin,
@@ -41,16 +35,6 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const queryClient = useQueryClient();
-  useEffect(() => {
-    return subscribeToSessionExpired(() => {
-      void queryClient.cancelQueries();
-      queryClient.removeQueries({
-        predicate: (query) =>
-          query.queryKey[0] !== "auth" || query.queryKey[1] !== "me",
-      });
-      queryClient.setQueryData(["auth", "me"], null);
-    });
-  }, [queryClient]);
 
   const { data, isLoading, error, refetch } = useQuery<
     CurrentUserData | null,
@@ -61,7 +45,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       try {
         return await getCurrentUser();
       } catch (error) {
-        if (isAuthError(error)) return null;
+        if (isAuthError(error)) {
+          // No Identity session is normal for email-only applicants. Purge
+          // account caches only if an authenticated account actually expired.
+          if (
+            queryClient.getQueryData<CurrentUserData | null>(["auth", "me"])
+              ?.user
+          )
+            notifySessionExpired();
+          return null;
+        }
         throw error;
       }
     },
