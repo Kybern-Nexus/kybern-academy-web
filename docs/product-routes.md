@@ -67,3 +67,12 @@ submitted application names and graduation/alumni records are separate.
   certificate ID, recorded graduate name, course and award date.
 - Certificate identity/name are graduation snapshots; account profile changes
   and alumni-directory unpublication do not alter the award.
+
+### Admissions confirmation lifecycle
+
+Email-link confirmation is a single-use action outside the query cache. A
+memory-only confirmation attempt prevents component remounts from re-consuming
+a link; tokens are not query keys or browser storage. An anonymous
+`GET /v1/auth/me` response does not invalidate admissions work. An expired
+Identity session still clears account caches. Invalid or expired links remain
+distinct from service failures.

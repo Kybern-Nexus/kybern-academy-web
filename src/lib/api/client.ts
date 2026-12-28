@@ -22,6 +22,24 @@ function generateRequestId(): string {
   return `req_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
 }
 
+function canExpireIdentitySession(path: string): boolean {
+  // Anonymous Identity checks and applicant-cookie failures are not evidence
+  // that a signed-in Identity session expired.
+  return ![
+    "/v1/auth/me",
+    "/v1/auth/login",
+    "/v1/auth/logout",
+    "/v1/auth/password-reset/",
+    "/v1/auth/password-setup/",
+    "/v1/auth/email-verification/",
+    "/v1/identity/invitations/accept",
+    "/v1/academy/application-access/",
+    "/v1/academy/applications/",
+  ].some((prefix) =>
+    prefix.endsWith("/") ? path.startsWith(prefix) : path === prefix,
+  );
+}
+
 /**
  * Authoritative central API transport for Kybern V2 frontends.
  * Follows ADR-002 and Frontend Playbook Section 5:
@@ -103,11 +121,7 @@ export async function apiClient<T>(
 
   if (!response.ok) {
     const error = await parseErrorResponse(response, requestId);
-    if (
-      response.status === 401 &&
-      !normalizedPath.includes("/v1/auth/login") &&
-      !normalizedPath.includes("/v1/auth/logout")
-    ) {
+    if (response.status === 401 && canExpireIdentitySession(normalizedPath)) {
       clearCsrfToken();
       notifySessionExpired();
     }

@@ -3,7 +3,6 @@
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { useQuery } from "@tanstack/react-query";
 import { confirmApplicationAccess } from "@/lib/api/academy";
 import { setCsrfToken } from "@/lib/auth/csrf";
 import { KybernApiError } from "@/lib/errors";
@@ -29,34 +28,44 @@ export default function ConfirmPage() {
     () => null,
   );
 
-  const { isLoading, isSuccess, error, refetch } = useQuery({
-    queryKey: ["confirm-applicant-access", token],
-    queryFn: async () => {
-      const response = await confirmApplicationAccess(token!);
-      if (response?.data?.csrfToken) {
-        setCsrfToken(response.data.csrfToken);
-      }
-      return response;
-    },
-    enabled: Boolean(token),
-    retry: false,
-  });
-
+  const [attempt, setAttempt] = React.useState(0);
+  const [result, setResult] = React.useState<{
+    status: "idle" | "pending" | "success" | "error";
+    error: unknown;
+  }>({ status: "idle", error: null });
   React.useEffect(() => {
-    if (isSuccess) {
-      const search =
-        typeof window !== "undefined" ? window.location.search : "";
-      const targetUrl = search
-        ? `/apply/application${search}`
-        : "/apply/application";
-      router.replace(targetUrl);
-    }
-  }, [isSuccess, router]);
+    if (!token) return;
+    let mounted = true;
+    const confirmation = attempt
+      ? confirmApplicationAccess(token, { retry: true })
+      : confirmApplicationAccess(token);
+    void confirmation
+      .then((response) => {
+        if (!mounted) return;
+        if (response.data.csrfToken) setCsrfToken(response.data.csrfToken);
+        setResult({ status: "success", error: null });
+        router.replace(`/apply/application${window.location.search}`);
+      })
+      .catch((error: unknown) => {
+        if (mounted) setResult({ status: "error", error });
+      });
+    return () => {
+      mounted = false;
+    };
+  }, [token, attempt, router]);
+  const isLoading =
+    Boolean(token) && (result.status === "idle" || result.status === "pending");
+  const isSuccess = result.status === "success";
+  const error = result.error;
 
   const isInvalidLink =
     !token ||
     (error instanceof KybernApiError &&
-      [400, 401, 403, 404].includes(error.status));
+      (error.code === "INVALID_EMAIL_VERIFICATION" ||
+        error.code === "INVALID_APPLICANT_SESSION" ||
+        error.code === "INVALID_TOKEN" ||
+        error.status === 400 ||
+        error.status === 404));
 
   const isServiceError = Boolean(error && !isInvalidLink);
 
@@ -64,8 +73,8 @@ export default function ConfirmPage() {
     <div className="min-h-[calc(100vh-14rem)] py-10 sm:py-16">
       <div className="mx-auto max-w-4xl px-4 pt-4 sm:px-6 lg:px-8">
         <PageHeader
-          title="Verifying Admissions Session"
-          description="Authenticating your Kybern Academy application through our passwordless gateway."
+          title="Confirm your application access"
+          description="We’re securely opening your saved Kybern Academy application."
         />
       </div>
 
@@ -195,7 +204,8 @@ export default function ConfirmPage() {
                   variant="secondary"
                   size="md"
                   onClick={() => {
-                    void refetch();
+                    setResult({ status: "pending", error: null });
+                    setAttempt((value) => value + 1);
                   }}
                 >
                   <RefreshCw className="mr-2 h-4 w-4" aria-hidden="true" />

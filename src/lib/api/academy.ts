@@ -197,13 +197,24 @@ export async function requestApplicationAccess(email: string): Promise<void> {
  * Confirm application access token.
  * POST /v1/academy/application-access/confirm
  */
-export async function confirmApplicationAccess(
+// One-time confirmation is an action, not a refetchable query. Keep a bounded,
+// memory-only attempt so remounts cannot consume the same link twice.
+let applicationConfirmation: {
+  token: string;
+  request: Promise<ApplicantSessionSuccess>;
+} | null = null;
+export function confirmApplicationAccess(
   token: string,
+  options: { retry?: boolean } = {},
 ): Promise<ApplicantSessionSuccess> {
-  return apiClient<ApplicantSessionSuccess>(
+  if (!options.retry && applicationConfirmation?.token === token)
+    return applicationConfirmation.request;
+  const request = apiClient<ApplicantSessionSuccess>(
     "/v1/academy/application-access/confirm",
     { method: "POST", body: { token } },
   );
+  applicationConfirmation = { token, request };
+  return request;
 }
 
 /**
