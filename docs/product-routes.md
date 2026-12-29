@@ -12,6 +12,12 @@ This document tracks the route map and implementation phases for `kybern-academy
 
 ## Phase 2: Identity & Learner Workspace
 
+Academy navigation uses the Gateway workspace projection to offer learner and
+instructor links. Generic sign-in takes instructor-only accounts to their
+teaching workspace; explicit local redirects still apply. Sign-out recovers a
+session-bound CSRF token when a tab has none and retries only an explicit CSRF
+rejection, once. It does not revoke the separate Admin session.
+
 - `/login` — Gateway session login, instructor invitation handoff, and credential operations.
 - `/first-login-password` — Required permanent-password update after a privileged instructor invitation; changing it revokes the current session and returns the instructor to sign in.
 - `/password-setup` — Request a new one-time first-password link for an eligible verified account.

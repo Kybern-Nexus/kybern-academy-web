@@ -1,5 +1,6 @@
 import { apiClient } from "@/lib/api/client";
-import { setCsrfToken, clearCsrfToken } from "@/lib/auth/csrf";
+import { setCsrfToken, clearCsrfToken, getCsrfToken } from "@/lib/auth/csrf";
+import { isKybernApiError } from "@/lib/errors";
 import type { components } from "@/lib/api/schema";
 
 export type User = components["schemas"]["User"];
@@ -7,6 +8,7 @@ export type LoginData = components["schemas"]["LoginData"];
 export type LoginSuccess = components["schemas"]["LoginSuccess"];
 export type CurrentUserData = components["schemas"]["CurrentUserData"];
 export type CurrentUserSuccess = components["schemas"]["CurrentUserSuccess"];
+export type WorkspaceAccess = components["schemas"]["WorkspaceAccess"];
 export type SessionRefreshData = components["schemas"]["SessionRefreshData"];
 export type SessionRefreshSuccess =
   components["schemas"]["SessionRefreshSuccess"];
@@ -68,15 +70,47 @@ export async function getCurrentUser(): Promise<CurrentUserData> {
   return result.data;
 }
 
+export async function getWorkspaceAccess(): Promise<WorkspaceAccess> {
+  const result = await apiClient<
+    components["schemas"]["WorkspaceAccessSuccess"]
+  >("/v1/auth/workspaces");
+  return result.data;
+}
+
+async function recoverLogoutCSRF(): Promise<void> {
+  const result =
+    await apiClient<components["schemas"]["BrowserCSRFSuccess"]>(
+      "/v1/auth/csrf",
+    );
+  setCsrfToken(result.data.csrfToken);
+}
+
 /**
  * Revoke the current active session and clear CSRF token.
  * POST /v1/auth/logout
  */
 export async function logout(): Promise<void> {
+  const revoke = () => apiClient<void>("/v1/auth/logout", { method: "POST" });
   try {
-    await apiClient<void>("/v1/auth/logout", {
-      method: "POST",
-    });
+    if (!getCsrfToken()) {
+      await recoverLogoutCSRF();
+      await revoke();
+      return;
+    }
+    try {
+      await revoke();
+    } catch (error) {
+      // The Gateway rejected the request before revoking anything. Only this
+      // exact error is safe to recover and retry once.
+      if (
+        !isKybernApiError(error) ||
+        error.status !== 403 ||
+        error.code !== "CSRF_VALIDATION_FAILED"
+      )
+        throw error;
+      await recoverLogoutCSRF();
+      await revoke();
+    }
   } finally {
     clearCsrfToken();
   }

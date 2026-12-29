@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import LoginPage from "./page";
 import * as authHook from "@/hooks/use-auth";
+import * as authApi from "@/lib/api/auth";
 
 const mockPush = vi.fn();
 const mockReplace = vi.fn();
@@ -21,6 +22,11 @@ describe("LoginPage", () => {
     vi.restoreAllMocks();
     mockPush.mockReset();
     mockReplace.mockReset();
+    vi.spyOn(authApi, "getWorkspaceAccess").mockResolvedValue({
+      learner: true,
+      instructor: false,
+      admin: false,
+    });
   });
 
   it("renders login form with email and password inputs", () => {
@@ -44,7 +50,12 @@ describe("LoginPage", () => {
     expect(screen.getByLabelText(/^Password/i)).toBeInTheDocument();
   });
 
-  it("redirects to /learn if user is already authenticated", () => {
+  it("routes an already signed-in instructor to the teaching workspace", async () => {
+    vi.mocked(authApi.getWorkspaceAccess).mockResolvedValue({
+      learner: false,
+      instructor: true,
+      admin: false,
+    });
     vi.spyOn(authHook, "useAuth").mockReturnValue({
       user: {
         id: "u1",
@@ -65,7 +76,9 @@ describe("LoginPage", () => {
     });
 
     render(<LoginPage />);
-    expect(mockReplace).toHaveBeenCalledWith("/learn");
+    await waitFor(() =>
+      expect(mockReplace).toHaveBeenCalledWith("/instructor"),
+    );
   });
 
   it("calls login and redirects on submit", async () => {
