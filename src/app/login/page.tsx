@@ -5,6 +5,7 @@ import React, { useState, useEffect, Suspense } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useAuth } from "@/hooks/use-auth";
+import { getWorkspaceAccess } from "@/lib/api/auth";
 import { InstructorAccessLayout } from "@/components/auth/instructor-access-layout";
 import { Button } from "@/components/ui/button";
 import { Field, Label, Input } from "@/components/ui/field";
@@ -22,7 +23,7 @@ function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const redirectTarget = getSafeRedirect(searchParams.get("redirect"));
-  const isInstructorLogin = redirectTarget.startsWith("/instructor");
+  const isInstructorLogin = redirectTarget?.startsWith("/instructor") ?? false;
   const requireReauthentication = searchParams.get("reauth") === "1";
 
   const {
@@ -42,17 +43,26 @@ function LoginForm() {
   // If already authenticated, redirect to workspace
   useEffect(() => {
     if (
-      !requireReauthentication &&
-      !isAuthLoading &&
-      !hasSubmittedLogin &&
-      isAuthenticated
-    ) {
-      router.replace(
-        mustChangePassword
-          ? `/first-login-password?redirect=${encodeURIComponent(redirectTarget)}`
-          : redirectTarget,
-      );
-    }
+      requireReauthentication ||
+      isAuthLoading ||
+      hasSubmittedLogin ||
+      !isAuthenticated
+    )
+      return;
+    let active = true;
+    void resolveLoginDestination(redirectTarget, mustChangePassword)
+      .then((destination) => {
+        if (active) router.replace(destination);
+      })
+      .catch(() => {
+        if (active)
+          setErrorMessage(
+            "Couldn’t check workspace access. Please try signing in again.",
+          );
+      });
+    return () => {
+      active = false;
+    };
   }, [
     isAuthenticated,
     isAuthLoading,
@@ -77,9 +87,10 @@ function LoginForm() {
         password,
       });
       router.replace(
-        result.mustChangePassword
-          ? `/first-login-password?redirect=${encodeURIComponent(redirectTarget)}`
-          : redirectTarget,
+        await resolveLoginDestination(
+          redirectTarget,
+          result.mustChangePassword,
+        ),
       );
     } catch (err) {
       setHasSubmittedLogin(false);
@@ -309,11 +320,31 @@ function LoginForm() {
   );
 }
 
-function getSafeRedirect(value: string | null): string {
-  if (!value || !value.startsWith("/") || value.startsWith("//")) {
-    return "/learn";
+function getSafeRedirect(value: string | null): string | null {
+  if (
+    !value ||
+    !value.startsWith("/") ||
+    value.startsWith("//") ||
+    value.includes("\\") ||
+    [...value].some((character) => character.charCodeAt(0) <= 32)
+  ) {
+    return null;
   }
   return value;
+}
+
+async function resolveLoginDestination(
+  redirect: string | null,
+  mustChangePassword: boolean,
+) {
+  if (mustChangePassword) {
+    return redirect
+      ? `/first-login-password?redirect=${encodeURIComponent(redirect)}`
+      : "/first-login-password";
+  }
+  if (redirect) return redirect;
+  const access = await getWorkspaceAccess();
+  return access.instructor && !access.learner ? "/instructor" : "/learn";
 }
 
 export default function LoginPage() {

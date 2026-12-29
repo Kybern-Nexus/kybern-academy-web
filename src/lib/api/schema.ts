@@ -131,7 +131,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List cohorts currently accepting applications */
+        /** List public cohorts with published courses */
         get: operations["listOpenCohorts"];
         put?: never;
         /** Create a draft cohort */
@@ -151,10 +151,13 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** List published, positively priced courses in an open cohort */
+        /** List published, positively priced courses with their admission settings */
         get: operations["listOpenCohortCourses"];
         put?: never;
-        /** Create a draft course with its required lead and server-owned tuition */
+        /**
+         * Create a draft course with its required lead and server-owned tuition
+         * @description Requires academy.course.administer. The cohort must be draft, accepting_applications or applications_closed. Active and terminal cohorts reject new courses.
+         */
         post: operations["createCourse"];
         delete?: never;
         options?: never;
@@ -421,19 +424,70 @@ export interface paths {
     "/v1/academy/curricula/{versionID}/reviews": {
         parameters: {
             query?: never;
-            header: {
-                /** @description Session-bound 256-bit base64url synchronizer token. */
-                "X-CSRF-Token": components["parameters"]["CSRFToken"];
-            };
+            header?: never;
             path: {
                 versionID: components["parameters"]["CurriculumVersionID"];
             };
             cookie?: never;
         };
-        get?: never;
+        /**
+         * Read private review feedback for an exact curriculum version
+         * @description Requires curriculum management permission and an active assignment for the exact course, or curriculum review permission for a non-draft version. Learners and public callers cannot access reviews. Newest decisions first. Responses are no-store.
+         */
+        get: operations["listCurriculumVersionReviews"];
         put?: never;
         /** Approve a curriculum or request changes */
         post: operations["reviewCurriculumVersion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/academy/courses/{courseID}/payment-options": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Session-bound 256-bit base64url synchronizer token. */
+                "X-CSRF-Token": components["parameters"]["CSRFToken"];
+            };
+            path: {
+                courseID: components["parameters"]["CourseID"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Configure installment options for future course applications
+         * @description Requires academy.course.administer, trusted app session, CSRF and expectedUpdatedAt. Allowed for draft or published courses before teaching starts, in draft/accepting/closed intakes. Tuition is unchanged. Null installmentTerms disables installments. Pending installment applications block changes, including expired seat holds; existing Billing schedules remain unchanged. Course and cohort locks serialize with application submission. Updates and audit events are atomic.
+         */
+        put: operations["changeCoursePaymentOptions"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/academy/courses/{courseID}/admissions": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Session-bound 256-bit base64url synchronizer token. */
+                "X-CSRF-Token": components["parameters"]["CSRFToken"];
+            };
+            path: {
+                courseID: components["parameters"]["CourseID"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Open or close applications for an individual published course
+         * @description Requires academy.course.administer and expectedUpdatedAt. Opening requires positive tuition, a published course, and an intake that has not ended or started teaching. If the cohort is draft or applications_closed, opening its intake gate additionally requires academy.cohort.administer and does not open sibling courses. Dates and shared capacity remain enforced. Closing blocks new drafts, new seat reservations and reservation renewals; existing held payment journeys and learner access remain intact. A whole-cohort closure closes all course admission flags. Changes and outbox events commit atomically.
+         */
+        put: operations["changeCourseAdmissions"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -454,7 +508,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Publish a course with an approved curriculum */
+        /**
+         * Publish a course with an approved curriculum
+         * @description Requires academy.course.administer and an approved curriculum. The cohort must be draft, accepting_applications or applications_closed. Publication requires positive tuition; new publication leaves course admissions closed until opened explicitly.
+         */
         post: operations["publishCourse"];
         delete?: never;
         options?: never;
@@ -1022,6 +1079,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/academy/application-access/csrf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Recover CSRF for the current application journey
+         * @description Requires a trusted Origin and a valid Identity or email-verified applicant cookie. Auto uses the same Identity-first precedence as application mutations. Applicant audience is only for applicant-session logout. It changes no session, actor or permission. No-store. Tokens are domain-separated and cannot recover cookies.
+         */
+        get: operations["recoverApplicationCSRF"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/academy/application-access/request": {
         parameters: {
             query?: never;
@@ -1129,6 +1206,51 @@ export interface paths {
         /** Replace the authenticated applicant's saved form snapshot */
         put: operations["saveApplicationDraft"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/academy/applications/payment-return": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Resolve a callback reference to the authenticated applicant's own course and application
+         * @description The reference is only a locator, never proof of payment. Missing and another account's references return the same not-found response. No financial state is changed.
+         */
+        get: operations["resolveApplicationPaymentReturn"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/academy/applications/{applicationID}/payment-check": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Session-bound 256-bit base64url synchronizer token. */
+                "X-CSRF-Token": components["parameters"]["CSRFToken"];
+            };
+            path: {
+                applicationID: components["parameters"]["ApplicationID"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Verify existing owned Paystack transactions without creating a new charge
+         * @description Requires the applicant's Identity or verified applicant session. The server selects only existing references for this owned application and checks Paystack over authenticated HTTPS. Successful results enter the idempotent receipt, allocation and enrollment outbox flow used by webhooks. Callback query parameters are never payment proof. No payment, reservation or charge is created by this action. Admission eligibility and paid-at reservation checks remain enforced during enrollment activation.
+         */
+        post: operations["checkApplicationPayment"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1477,6 +1599,46 @@ export interface paths {
          * @description Active regular sessions only. Application-only sessions and required first-login password changes cannot access this profile. No email, role, application, or graduation records are changed. An absent profile has empty names and version zero.
          */
         put: operations["replaceAccountProfile"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/csrf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Recover a session-bound CSRF token without rotating the session
+         * @description Requires the current session and an explicit trusted browser Origin. Returns a domain-separated session-bound token. Does not grant access, rotate cookies, or revoke concurrent sessions. Existing login CSRF tokens remain accepted. Response is private and no-store.
+         */
+        get: operations["recoverBrowserCSRF"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/workspaces": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the current account's permitted workspace shells
+         * @description Learner access requires an enrollment record; instructor and admin access require their explicit active role and an active Workforce relationship. Accounts requiring password replacement return no workspace access. This projection does not replace product-level authorization or reveal another user's data. Private and no-store.
+         */
+        get: operations["getWorkspaceAccess"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -3894,6 +4056,8 @@ export interface components {
             installmentTerms: components["schemas"]["InstallmentTerms"] | null;
             /** @enum {string} */
             status: "draft" | "published" | "archived";
+            /** @description Course admission switch; actual enrollment also requires an eligible cohort window and capacity. New courses start closed. */
+            applicationsOpen?: boolean;
             publishedCurriculumVersionId?: components["schemas"]["UUID"];
             /** Format: date-time */
             createdAt: string;
@@ -4632,12 +4796,31 @@ export interface components {
             capstoneStatus: "draft" | "submitted" | "changes_requested" | "approved" | null;
             graduated: boolean;
         };
+        ApplicationPaymentReturnSuccess: {
+            data: {
+                applicationId: components["schemas"]["UUID"];
+                courseId: components["schemas"]["UUID"];
+            };
+        };
+        ApplicationPaymentCheckSuccess: {
+            data: {
+                /** @enum {string} */
+                status: "not_started" | "not_confirmed" | "payment_processing" | "payment_received";
+                applicationId: components["schemas"]["UUID"];
+                courseId: components["schemas"]["UUID"];
+            };
+        };
         ApplicationProgress: {
             application: components["schemas"]["Application"];
             profile: components["schemas"]["ApplicationProfile"];
             reservation?: components["schemas"]["SeatReservation"];
             enrollment?: components["schemas"]["Enrollment"];
             missingFields: ("first_name" | "last_name" | "phone" | "current_role" | "learning_goal" | "experience_level" | "has_laptop")[];
+            /**
+             * @description Present only for an enrolled caller-owned account; computed by Identity from active password presence. No credential material is returned.
+             * @enum {string}
+             */
+            accountNextStep?: "password_setup" | "sign_in";
             /** @enum {string} */
             nextAction: "complete_application" | "continue_to_payment" | "restart_application" | "payment_required" | "renew_payment_window" | "access_provisioning" | "enrolled" | "withdrawn";
         };
@@ -4664,6 +4847,12 @@ export interface components {
             /** Format: int64 */
             tuitionAmountMinor: number;
             installmentTerms?: components["schemas"]["InstallmentTerms"];
+        };
+        ChangeCoursePaymentOptionsRequest: {
+            /** Format: date-time */
+            expectedUpdatedAt: string;
+            /** @description Null disables installments. Count includes the initial payment; subsequent payment n is due (n-1) intervals after the later of cohort start and initial payment confirmation. */
+            installmentTerms: components["schemas"]["InstallmentTerms"] | null;
         };
         InstallmentTerms: {
             /** Format: int64 */
@@ -4829,6 +5018,11 @@ export interface components {
             decision: "approved" | "changes_requested";
             feedback?: string;
         };
+        ChangeCourseAdmissionsRequest: {
+            /** Format: date-time */
+            expectedUpdatedAt: string;
+            applicationsOpen: boolean;
+        };
         PublishCourseRequest: {
             curriculumVersionId: components["schemas"]["UUID"];
         };
@@ -4841,7 +5035,18 @@ export interface components {
             lastName: string;
             phone: string;
             currentRole: string;
+            /** @description Always returned as a string; empty when the applicant did not supply goals. */
             learningGoal: string;
+            experienceLevel: string;
+            hasLaptop: boolean | null;
+        };
+        ApplicationProfileDraftInput: {
+            firstName: string;
+            lastName: string;
+            phone: string;
+            currentRole: string;
+            /** @description Optional learning goals; an empty value does not block submission. */
+            learningGoal?: string;
             experienceLevel: string;
             hasLaptop: boolean | null;
         };
@@ -5292,6 +5497,10 @@ export interface components {
                 leadInstructorAssignment: components["schemas"]["InstructorAssignment"];
             };
         };
+        CurriculumReviewListSuccess: {
+            data: components["schemas"]["CurriculumReview"][];
+            meta: components["schemas"]["PageMeta"];
+        };
         CurriculumReviewSuccess: {
             data: {
                 version: components["schemas"]["CurriculumVersion"];
@@ -5498,6 +5707,19 @@ export interface components {
             csrfToken: components["schemas"]["BrowserCSRFToken"];
             /** Format: date-time */
             sessionExpiresAt: string;
+        };
+        WorkspaceAccess: {
+            learner: boolean;
+            instructor: boolean;
+            admin: boolean;
+        };
+        WorkspaceAccessSuccess: {
+            data: components["schemas"]["WorkspaceAccess"];
+        };
+        BrowserCSRFSuccess: {
+            data: {
+                csrfToken: string;
+            };
         };
         CurrentUserData: {
             user: components["schemas"]["User"];
@@ -6879,6 +7101,37 @@ export interface operations {
             503: components["responses"]["AcademyUnavailable"];
         };
     };
+    listCurriculumVersionReviews: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["PageLimit"];
+                offset?: components["parameters"]["PageOffset"];
+            };
+            header?: never;
+            path: {
+                versionID: components["parameters"]["CurriculumVersionID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Review history for this version. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CurriculumReviewListSuccess"];
+                };
+            };
+            400: components["responses"]["InvalidRequest"];
+            401: components["responses"]["AuthenticationRequired"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["RateLimitExceeded"];
+            503: components["responses"]["AcademyUnavailable"];
+        };
+    };
     reviewCurriculumVersion: {
         parameters: {
             query?: never;
@@ -6909,6 +7162,80 @@ export interface operations {
             400: components["responses"]["InvalidRequest"];
             401: components["responses"]["AuthenticationRequired"];
             403: components["responses"]["BrowserMutationDenied"];
+            409: components["responses"]["AcademyConflict"];
+            415: components["responses"]["UnsupportedMediaType"];
+            429: components["responses"]["RateLimitExceeded"];
+            503: components["responses"]["AcademyUnavailable"];
+        };
+    };
+    changeCoursePaymentOptions: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Session-bound 256-bit base64url synchronizer token. */
+                "X-CSRF-Token": components["parameters"]["CSRFToken"];
+            };
+            path: {
+                courseID: components["parameters"]["CourseID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangeCoursePaymentOptionsRequest"];
+            };
+        };
+        responses: {
+            /** @description Current course with its updated admission setting. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CourseSuccess"];
+                };
+            };
+            400: components["responses"]["InvalidRequest"];
+            401: components["responses"]["AuthenticationRequired"];
+            403: components["responses"]["BrowserMutationDenied"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["AcademyConflict"];
+            415: components["responses"]["UnsupportedMediaType"];
+            429: components["responses"]["RateLimitExceeded"];
+            503: components["responses"]["AcademyUnavailable"];
+        };
+    };
+    changeCourseAdmissions: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Session-bound 256-bit base64url synchronizer token. */
+                "X-CSRF-Token": components["parameters"]["CSRFToken"];
+            };
+            path: {
+                courseID: components["parameters"]["CourseID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangeCourseAdmissionsRequest"];
+            };
+        };
+        responses: {
+            /** @description Current course with its updated admission setting. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CourseSuccess"];
+                };
+            };
+            400: components["responses"]["InvalidRequest"];
+            401: components["responses"]["AuthenticationRequired"];
+            403: components["responses"]["BrowserMutationDenied"];
+            404: components["responses"]["NotFound"];
             409: components["responses"]["AcademyConflict"];
             415: components["responses"]["UnsupportedMediaType"];
             429: components["responses"]["RateLimitExceeded"];
@@ -8055,6 +8382,33 @@ export interface operations {
             503: components["responses"]["AcademyUnavailable"];
         };
     };
+    recoverApplicationCSRF: {
+        parameters: {
+            query?: {
+                audience?: "auto" | "applicant";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Session-bound token for this browser-owned journey. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BrowserCSRFSuccess"];
+                };
+            };
+            400: components["responses"]["InvalidRequest"];
+            401: components["responses"]["AuthenticationRequired"];
+            403: components["responses"]["BrowserMutationDenied"];
+            429: components["responses"]["RateLimitExceeded"];
+            503: components["responses"]["IdentityUnavailable"];
+        };
+    };
     requestApplicationAccess: {
         parameters: {
             query?: never;
@@ -8206,7 +8560,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ApplicationProfileInput"];
+                "application/json": components["schemas"]["ApplicationProfileDraftInput"];
             };
         };
         responses: {
@@ -8224,6 +8578,66 @@ export interface operations {
             403: components["responses"]["BrowserMutationDenied"];
             409: components["responses"]["AcademyConflict"];
             415: components["responses"]["UnsupportedMediaType"];
+            429: components["responses"]["RateLimitExceeded"];
+            503: components["responses"]["AcademyUnavailable"];
+        };
+    };
+    resolveApplicationPaymentReturn: {
+        parameters: {
+            query: {
+                reference: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Owned callback context independent of browser storage. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApplicationPaymentReturnSuccess"];
+                };
+            };
+            400: components["responses"]["InvalidRequest"];
+            401: components["responses"]["AuthenticationRequired"];
+            403: components["responses"]["BrowserMutationDenied"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["RateLimitExceeded"];
+            503: components["responses"]["AcademyUnavailable"];
+        };
+    };
+    checkApplicationPayment: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Session-bound 256-bit base64url synchronizer token. */
+                "X-CSRF-Token": components["parameters"]["CSRFToken"];
+            };
+            path: {
+                applicationID: components["parameters"]["ApplicationID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Authoritative check result; learner access may still be provisioning. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApplicationPaymentCheckSuccess"];
+                };
+            };
+            400: components["responses"]["InvalidRequest"];
+            401: components["responses"]["AuthenticationRequired"];
+            403: components["responses"]["BrowserMutationDenied"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["AcademyConflict"];
             429: components["responses"]["RateLimitExceeded"];
             503: components["responses"]["AcademyUnavailable"];
         };
@@ -8841,6 +9255,53 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
+            429: components["responses"]["RateLimitExceeded"];
+            503: components["responses"]["IdentityUnavailable"];
+        };
+    };
+    recoverBrowserCSRF: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A token for the current valid session. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BrowserCSRFSuccess"];
+                };
+            };
+            401: components["responses"]["AuthenticationRequired"];
+            403: components["responses"]["BrowserMutationDenied"];
+            429: components["responses"]["RateLimitExceeded"];
+            503: components["responses"]["IdentityUnavailable"];
+        };
+    };
+    getWorkspaceAccess: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Workspace access for the current account. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkspaceAccessSuccess"];
+                };
+            };
+            401: components["responses"]["AuthenticationRequired"];
             429: components["responses"]["RateLimitExceeded"];
             503: components["responses"]["IdentityUnavailable"];
         };
